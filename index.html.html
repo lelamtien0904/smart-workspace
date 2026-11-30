@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Workspace — Note, Thời Khóa Biểu & Bảng Nháp</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .tab-panel-flex { display: none; }
+    .tab-panel-flex.active { display: flex; }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Whiteboard backgrounds */
+    .wb-bg-dots {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+    .wb-bg-grid {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+        linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .wb-bg-blank {
+      background-color: #ffffff;
+    }
+
+    /* Whiteboard cursor states */
+    .cursor-crosshair { cursor: crosshair; }
+    .cursor-grab { cursor: grab; }
+    .cursor-grabbing { cursor: grabbing; }
+    .cursor-text { cursor: text; }
+
+    /* Smooth toast animation */
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .toast-enter { animation: slideInRight 0.25s ease-out forwards; }
+
+    /* Pulse dot for urgent alerts */
+    @keyframes pulseRing {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      70% { transform: scale(1.6); opacity: 0; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    .pulse-ring::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: currentColor;
+      animation: pulseRing 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </div>
+        <div class="leading-tight hidden sm:block">
+          <div class="font-bold text-slate-900 text-sm tracking-tight">Smart Workspace</div>
+          <div id="headerDateText" class="text-[11px] text-slate-500">Hôm nay</div>
+        </div>
+      </div>
+
+      <!-- Main 3 Tabs -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1" aria-label="Điều hướng chính">
+        <button id="navNoteBtn" data-tab="note" class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-indigo-700 shadow-sm">
+          <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+          <span>Note</span>
+        </button>
+        <button id="navScheduleBtn" data-tab="schedule" class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Thời khóa biểu</span>
+        </button>
+        <button id="navDraftBtn" data-tab="draft" class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="pen-tool" class="w-4 h-4"></i>
+          <span>Nháp</span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Alerts & Share -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="openAlertsBtn" class="relative p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 transition" title="Trung tâm cảnh báo & nhắc nhở">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="alertBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+        <button id="openShareBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Chia sẻ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ACTIVE URGENT ALERT BANNER (auto-shown when urgent reminders are active) -->
+  <div id="urgentAlertBanner" class="hidden bg-rose-50 border-b border-rose-200 px-4 py-2">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-rose-900">
+      <div class="flex items-center gap-2">
+        <span class="relative inline-block w-2.5 h-2.5 rounded-full bg-rose-600 text-rose-500 pulse-ring shrink-0"></span>
+        <span id="urgentAlertText" class="font-medium"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="viewUrgentBtn" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">Xem nhắc nhở</button>
+        <button id="dismissBannerBtn" class="p-1 rounded hover:bg-rose-100 text-rose-700" aria-label="Ẩn thông báo">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 w-full">
+
+    <!-- ==================== TAB 1: NOTE & GOOGLE DOCS ==================== -->
+    <section id="tab-note" class="tab-panel active max-w-7xl mx-auto px-3 sm:px-6 py-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Quick Smart Note + Google Docs Connector -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- Smart Note Composer -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h1 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="sparkles" class="w-5 h-5 text-indigo-600"></i>
+                  Ghi chú thông minh → Tự động xếp lịch
+                </h1>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Nhập tự nhiên như: <em>"Nộp báo cáo ngày mai 14h"</em>, <em>"Họp nhóm thứ tư tuần sau"</em>, hoặc <em>"Ôn thi 15/12"</em> (không nhập giờ sẽ mặc định 00:00).
+                </p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <textarea id="noteInput" rows="3" placeholder="Nhập việc cần làm kèm thời gian... Ví dụ: Nộp slide thuyết trình thứ tư tuần sau 9h30" class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 p-3 text-sm text-slate-800 outline-none transition resize-none"></textarea>
+
+              <!-- Real-time NLP Parse Preview -->
+              <div id="nlpPreviewBox" class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold text-slate-600 flex items-center gap-1">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-indigo-500"></i>
+                    Phân tích tự động:
+                  </span>
+                  <span id="nlpDetectedDate" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium">Chưa nhập nội dung</span>
+                  <span id="nlpDetectedTime" class="px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700 font-medium hidden">00:00</span>
+                </div>
+                <span id="nlpDetectedTitle" class="text-slate-500 truncate max-w-[260px]"></span>
+              </div>
+
+              <!-- Quick Examples & Submit -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] text-slate-400">Thử nhanh:</span>
+                  <button type="button" data-sample="Hoàn thành bài tập lớn ngày mai 18h" class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">ngày mai 18h</button>
+                  <button type="button" data-sample="Họp đồ án thứ tư tuần sau" class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">thứ tư tuần sau</button>
+                  <button type="button" data-sample="Nộp báo cáo cuối kỳ 3 ngày nữa 9h" class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">3 ngày nữa 9h</button>
+                </div>
+                <button id="addNoteBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm flex items-center gap-1.5 transition">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  Lưu & Chọn mức độ
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Google Docs Sync Module -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="file-text" class="w-5 h-5 text-blue-600"></i>
+                  Đồng bộ ghi chú từ Google Docs
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Dán link Google Docs cá nhân để ghi chú từ điện thoại/máy tính bảng, hệ thống sẽ tự đọc từng dòng, phân tích ngày giờ và hỏi mức độ ưu tiên.
+                </p>
+              </div>
+              <a id="openGdocLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden shrink-0 text-xs font-medium text-blue-600 hover:underline flex items-center gap-1">
+                Mở file <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="gdocUrlInput" type="url" placeholder="https://docs.google.com/document/d/..." class="flex-1 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 px-3 py-2 text-sm outline-none transition" />
+              <button id="syncGdocBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 transition">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                Đọc & Phân tích
+              </button>
+            </div>
+
+            <div id="gdocStatusBox" class="hidden mt-3 rounded-xl p-3 text-xs border"></div>
+
+            <!-- Manual Paste / Upload fallback for private Google Docs -->
+            <div class="mt-4 pt-4 border-t border-slate-100">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-medium text-slate-600">Hoặc dán trực tiếp nội dung từ Google Docs (mỗi dòng 1 việc):</span>
+                <div class="flex items-center gap-2">
+                  <button id="loadGdocSampleBtn" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Nạp mẫu Google Docs</button>
+                  <label class="text-xs text-slate-600 hover:text-slate-900 font-medium cursor-pointer flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    Tải file .txt/.md
+                    <input id="gdocFileInput" type="file" accept=".txt,.md,.csv" class="hidden" />
+                  </label>
+                </div>
+              </div>
+              <textarea id="gdocManualText" rows="3" placeholder="- Chuẩn bị slide thuyết trình ngày mai 10h&#10;- Gửi email giảng viên thứ tư tuần sau 15h30&#10;- Nộp đồ án cuối kỳ 12/12" class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 p-2.5 text-xs text-slate-700 outline-none transition"></textarea>
+              <div class="mt-2 flex justify-end">
+                <button id="parseBulkNotesBtn" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium flex items-center gap-1.5 transition">
+                  <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
+                  Phân tích nhiều dòng → Thời khóa biểu
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved Notes List -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="list-todo" class="w-5 h-5 text-indigo-600"></i>
+                Danh sách Note đã xử lý
+                <span id="notesCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0</span>
+              </h2>
+              <div class="flex items-center gap-1.5">
+                <select id="noteFilterPriority" class="text-xs rounded-lg border border-slate-200 px-2.5 py-1.5 bg-white text-slate-700 outline-none">
+                  <option value="all">Tất cả mức độ</option>
+                  <option value="3">Mức 3 - Cực kì quan trọng</option>
+                  <option value="2">Mức 2 - Việc cần thiết</option>
+                  <option value="1">Mức 1 - Việc cần làm</option>
+                </select>
+              </div>
+            </div>
+            <div id="notesListContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Priority Rules Reference & Live Alert Simulator -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- 3-Level Alert Policy Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <i data-lucide="shield-alert" class="w-5 h-5 text-amber-500"></i>
+              Quy tắc cảnh báo 3 mức độ
+            </h2>
+            <div class="space-y-3 text-xs">
+              <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                <div class="flex items-center justify-between font-bold text-sky-900 mb-1">
+                  <span>Mức 1 — Việc cần làm</span>
+                  <span class="px-2 py-0.5 rounded-full bg-sky-200/80 text-sky-900 text-[10px]">Tiêu chuẩn</span>
+                </div>
+                <p class="text-sky-800 leading-relaxed">
+                  Cảnh báo trước <strong>12 tiếng</strong>, và nhắc lại trước thời hạn <strong>2 tiếng</strong>.
+                </p>
+              </div>
+
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                <div class="flex items-center justify-between font-bold text-amber-900 mb-1">
+                  <span>Mức 2 — Việc cần thiết</span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 text-[10px]">Ưu tiên cao</span>
+                </div>
+                <p class="text-amber-800 leading-relaxed">
+                  Cảnh báo trước <strong>1 ngày (24 tiếng)</strong>. Nếu trong <strong>12 tiếng tới hạn</strong> mà chưa tick đã làm sẽ cảnh báo định kỳ <strong>4 tiếng / lần</strong>.
+                </p>
+              </div>
+
+              <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+                <div class="flex items-center justify-between font-bold text-rose-900 mb-1">
+                  <span>Mức 3 — Cực kì quan trọng</span>
+                  <span class="px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-900 text-[10px]">Khẩn cấp</span>
+                </div>
+                <p class="text-rose-800 leading-relaxed">
+                  Cảnh báo trước <strong>3 ngày (72 tiếng)</strong>. Nếu trong <strong>24 tiếng tới hạn</strong> mà chưa tick đã làm sẽ cảnh báo định kỳ <strong>3 tiếng / lần</strong>.
+                </p>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 flex items-center gap-2">
+                <i data-lucide="clock" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                <span>Nếu không nhập giờ cụ thể, hệ thống tự mặc định hạn là <strong>00:00</strong> của ngày đó.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Reminders Preview Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-5 h-5 text-rose-500"></i>
+                Nhắc nhở sắp kích hoạt
+              </h2>
+              <button id="testNotifyBtn" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+                Kiểm tra nhắc
+              </button>
+            </div>
+            <div id="upcomingRemindersMini" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: THỜI KHÓA BIỂU & THỐNG KÊ ==================== -->
+    <section id="tab-schedule" class="tab-panel max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-6">
+
+      <!-- Schedule Header & Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="calendar-range" class="w-5 h-5 text-indigo-600"></i>
+            Thời khóa biểu tuần
+            <span id="weekRangeLabel" class="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700"></span>
+          </h1>
+          <p class="text-xs text-slate-500 mt-0.5">Đồng bộ tự động từ Note & cho phép tự xếp lịch trực tiếp theo 3 mức độ ưu tiên.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center bg-slate-100 rounded-xl p-1">
+            <button id="prevWeekBtn" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition" title="Tuần trước">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button id="currentWeekBtn" class="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white rounded-lg transition">Tuần này</button>
+            <button id="nextWeekBtn" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition" title="Tuần sau">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <button id="openAddTaskModalBtn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+            Tự xếp lịch mới
+          </button>
+        </div>
+      </div>
+
+      <!-- 7-Day Weekly Grid -->
+      <div id="weeklyGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3"></div>
+
+      <!-- Weekly Effort Report & Statistics -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-600"></i>
+              Thống kê tiến trình & Báo cáo nỗ lực tuần
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Đánh giá tỷ lệ hoàn thành theo thời khóa biểu và điểm nỗ lực có trọng số mức độ quan trọng.</p>
+          </div>
+          <div id="effortRankBadge" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5"></div>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500">Tổng việc trong tuần</div>
+            <div id="statTotalWeek" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div class="text-xs text-emerald-700">Đã hoàn thành</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="statDoneWeek" class="text-2xl font-bold text-emerald-700">0</span>
+              <span id="statDoneRate" class="text-xs font-semibold text-emerald-600">0%</span>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+            <div class="text-xs text-amber-700">Đang chờ / Quá hạn</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="statPendingWeek" class="text-2xl font-bold text-amber-700">0</span>
+              <span id="statOverdueWeek" class="text-xs font-semibold text-rose-600">0 quá hạn</span>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200">
+            <div class="text-xs text-indigo-700">Điểm nỗ lực tuần</div>
+            <div class="flex items-baseline gap-1 mt-1">
+              <span id="statEffortScore" class="text-2xl font-bold text-indigo-700">0</span>
+              <span class="text-xs text-indigo-500">/ 100</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div class="lg:col-span-7 bg-slate-50/70 rounded-xl border border-slate-200 p-4">
+            <h3 class="text-xs font-bold text-slate-700 mb-3">Tiến độ hoàn thành theo từng ngày (T2 → CN)</h3>
+            <div class="relative h-60">
+              <canvas id="weeklyBarChart"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200 p-4 flex flex-col justify-between">
+            <div>
+              <h3 class="text-xs font-bold text-slate-700 mb-3">Phân bổ theo mức độ quan trọng</h3>
+              <div class="relative h-44">
+                <canvas id="priorityDoughnutChart"></canvas>
+              </div>
+            </div>
+            <div id="weeklyEffortSummaryText" class="mt-3 p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: NHÁP (WHITEBOARD — WEBWHITEBOARD STYLE) ==================== -->
+    <section id="tab-draft" class="tab-panel-flex flex-col h-[calc(100vh-3.5rem)] relative bg-slate-100 overflow-hidden">
+
+      <!-- Top Floating Action Bar -->
+      <div class="z-20 px-3 py-2 bg-white/95 backdrop-blur border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-bold text-slate-800 mr-1 hidden sm:inline">Bảng nháp</span>
+          <!-- Color Swatches -->
+          <div class="flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-lg">
+            <button data-color="#0f172a" class="wb-color-btn w-5 h-5 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-indigo-500" title="Đen"></button>
+            <button data-color="#2563eb" class="wb-color-btn w-5 h-5 rounded-full bg-blue-600" title="Xanh dương"></button>
+            <button data-color="#dc2626" class="wb-color-btn w-5 h-5 rounded-full bg-red-600" title="Đỏ"></button>
+            <button data-color="#16a34a" class="wb-color-btn w-5 h-5 rounded-full bg-green-600" title="Xanh lá"></button>
+            <button data-color="#d97706" class="wb-color-btn w-5 h-5 rounded-full bg-amber-600" title="Cam"></button>
+            <button data-color="#9333ea" class="wb-color-btn w-5 h-5 rounded-full bg-purple-600" title="Tím"></button>
+          </div>
+          <!-- Stroke Size -->
+          <select id="wbSizeSelect" class="text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white text-slate-700 outline-none" title="Độ dày nét">
+            <option value="2">Mảnh (2px)</option>
+            <option value="4" selected>Vừa (4px)</option>
+            <option value="8">Đậm (8px)</option>
+            <option value="14">Rất đậm (14px)</option>
+          </select>
+          <!-- Background Pattern -->
+          <select id="wbBgSelect" class="text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white text-slate-700 outline-none" title="Nền bảng">
+            <option value="dots" selected>Nền chấm bi</option>
+            <option value="grid">Nền ô vuông</option>
+            <option value="blank">Nền trắng trơn</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <!-- Paste Clipboard Hint / Button -->
+          <button id="wbPasteBtn" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium flex items-center gap-1 transition" title="Dán ảnh từ Clipboard (Ctrl+V)">
+            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Dán ảnh (Ctrl+V)</span>
+          </button>
+          <!-- Import File (Image / Text / CSV / MD) -->
+          <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer transition" title="Nhập ảnh hoặc dữ liệu từ file (.png, .jpg, .txt, .csv, .md)">
+            <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Nhập file</span>
+            <input id="wbFileInput" type="file" accept="image/*,.txt,.md,.csv,.json" class="hidden" />
+          </label>
+          <!-- Undo / Redo -->
+          <button id="wbUndoBtn" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700" title="Hoàn tác (Ctrl+Z)">
+            <i data-lucide="undo-2" class="w-4 h-4"></i>
+          </button>
+          <button id="wbRedoBtn" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700" title="Làm lại (Ctrl+Y)">
+            <i data-lucide="redo-2" class="w-4 h-4"></i>
+          </button>
+          <!-- Export PNG -->
+          <button id="wbExportPngBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1 transition" title="Tải bảng nháp thành ảnh PNG">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Xuất PNG</span>
+          </button>
+          <!-- Clear -->
+          <button id="wbClearBtn" class="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600" title="Xóa toàn bộ bảng">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Stage + Left Floating Toolbar -->
+      <div id="wbContainer" class="relative flex-1 w-full overflow-hidden wb-bg-dots select-none">
+        <canvas id="wbCanvas" class="block w-full h-full touch-none"></canvas>
+
+        <!-- Left Vertical Tool Rail (WebWhiteboard style) -->
+        <div class="absolute left-3 top-1/2 -translate-y-1/2 z-20 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl p-1.5 flex flex-col gap-1">
+          <button data-tool="select" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Chọn & Di chuyển (V)">
+            <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
+          </button>
+          <button data-tool="pan" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Kéo bảng (H hoặc giữ Space)">
+            <i data-lucide="hand" class="w-4 h-4"></i>
+          </button>
+          <div class="h-px bg-slate-200 my-0.5"></div>
+          <button data-tool="pen" class="wb-tool-btn active p-2 rounded-xl bg-indigo-600 text-white shadow-sm transition" title="Bút vẽ (P)">
+            <i data-lucide="pencil" class="w-4 h-4"></i>
+          </button>
+          <button data-tool="highlighter" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Bút dạ quang (M)">
+            <i data-lucide="highlighter" class="w-4 h-4"></i>
+          </button>
+          <button data-tool="eraser" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Tẩy (E)">
+            <i data-lucide="eraser" class="w-4 h-4"></i>
+          </button>
+          <div class="h-px bg-slate-200 my-0.5"></div>
+          <button data-tool="rect" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Hình chữ nhật (R)">
+            <i data-lucide="square" class="w-4 h-4"></i>
+          </button>
+          <button data-tool="circle" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Hình tròn / Elip (O)">
+            <i data-lucide="circle" class="w-4 h-4"></i>
+          </button>
+          <button data-tool="arrow" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Mũi tên (A)">
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+          </button>
+          <div class="h-px bg-slate-200 my-0.5"></div>
+          <button data-tool="text" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Chèn chữ (T)">
+            <i data-lucide="type" class="w-4 h-4"></i>
+          </button>
+          <button data-tool="sticky" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Giấy nhớ Sticky Note (S)">
+            <i data-lucide="sticky-note" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Bottom-Right Zoom & Delete Selected Controls -->
+        <div class="absolute right-3 bottom-3 z-20 flex items-center gap-2">
+          <button id="wbDeleteSelectedBtn" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shadow-md flex items-center gap-1 transition">
+            <i data-lucide="trash" class="w-3.5 h-3.5"></i> Xóa đối tượng đang chọn
+          </button>
+          <div class="bg-white/95 backdrop-blur border border-slate-200 shadow-md rounded-xl px-2 py-1 flex items-center gap-1 text-xs font-medium text-slate-700">
+            <button id="wbZoomOutBtn" class="p-1 rounded hover:bg-slate-100" title="Thu nhỏ">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="wbZoomResetBtn" class="px-1.5 py-0.5 rounded hover:bg-slate-100 min-w-[46px] text-center" title="Đặt lại 100%">100%</button>
+            <button id="wbZoomInBtn" class="p-1 rounded hover:bg-slate-100" title="Phóng to">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Drop Zone Overlay -->
+        <div id="wbDropOverlay" class="hidden absolute inset-0 z-30 bg-indigo-600/15 border-4 border-dashed border-indigo-500 flex items-center justify-center pointer-events-none">
+          <div class="bg-white px-6 py-4 rounded-2xl shadow-xl text-indigo-700 font-bold text-sm flex items-center gap-2">
+            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+            Thả ảnh hoặc file dữ liệu (.txt, .csv, .md) vào bảng nháp
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: PRIORITY CONFIRMATION (FROM NOTE / GOOGLE DOCS) ==================== -->
+  <div id="priorityModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Xác nhận mức độ quan trọng</h3>
+          <p id="priorityQueueSubtitle" class="text-xs text-slate-500 mt-0.5">Chọn mức độ cảnh báo trước khi đẩy vào Thời khóa biểu</p>
+        </div>
+        <button id="closePriorityModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nội dung công việc</label>
+            <input id="pmTitleInput" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-900 outline-none focus:border-indigo-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ngày thực hiện</label>
+              <input id="pmDateInput" type="date" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Giờ (mặc định 00:00)</label>
+              <input id="pmTimeInput" type="time" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-slate-700">Chọn mức độ quan trọng cho việc này:</div>
+          <button data-level="1" class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-sky-200 bg-sky-50/70 hover:bg-sky-100 transition flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-sky-900 text-sm">Mức 1 — Việc cần làm</div>
+              <div class="text-xs text-sky-700 mt-0.5">Cảnh báo trước 12 tiếng, nhắc lại trước hạn 2 tiếng.</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-md bg-sky-600 text-white text-xs font-bold shrink-0">Chọn</span>
+          </button>
+
+          <button data-level="2" class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-amber-900 text-sm">Mức 2 — Việc cần thiết</div>
+              <div class="text-xs text-amber-800 mt-0.5">Cảnh báo trước 1 ngày; trong 12h cuối nếu chưa tick đã làm nhắc 4 tiếng/lần.</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-md bg-amber-600 text-white text-xs font-bold shrink-0">Chọn</span>
+          </button>
+
+          <button data-level="3" class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-rose-200 bg-rose-50/70 hover:bg-rose-100 transition flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-rose-900 text-sm">Mức 3 — Cực kì quan trọng</div>
+              <div class="text-xs text-rose-800 mt-0.5">Cảnh báo trước 3 ngày; trong 24h cuối nếu chưa tick đã làm nhắc 3 tiếng/lần.</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold shrink-0">Chọn</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT TIMETABLE TASK ==================== -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="taskModalTitle" class="font-bold text-slate-900 text-base">Tự xếp lịch mới</h3>
+        <button id="closeTaskModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="taskForm" class="p-5 space-y-3.5">
+        <input type="hidden" id="tfId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tên công việc</label>
+          <input id="tfTitle" type="text" required placeholder="Ví dụ: Học môn Cấu trúc dữ liệu" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày</label>
+            <input id="tfDate" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Giờ (mặc định 00:00)</label>
+            <input id="tfTime" type="time" value="00:00" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Mức độ quan trọng & Cảnh báo</label>
+          <select id="tfPriority" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-indigo-500">
+            <option value="1">Mức 1 - Việc cần làm (Trước 12h & 2h)</option>
+            <option value="2">Mức 2 - Việc cần thiết (Trước 1 ngày; 12h cuối nhắc 4h/lần)</option>
+            <option value="3">Mức 3 - Cực kì quan trọng (Trước 3 ngày; 24h cuối nhắc 3h/lần)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú thêm (tùy chọn)</label>
+          <textarea id="tfNote" rows="2" placeholder="Chi tiết hoặc tài liệu cần chuẩn bị..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 resize-none"></textarea>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="cancelTaskModalBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm">Lưu vào lịch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: WHITEBOARD TEXT / STICKY INPUT ==================== -->
+  <div id="wbTextModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="wbTextModalTitle" class="font-bold text-slate-900 text-sm">Thêm nội dung lên bảng</h3>
+        <button id="closeWbTextModalBtn" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <textarea id="wbTextInput" rows="4" placeholder="Nhập văn bản hoặc ghi chú..." class="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500"></textarea>
+        <div id="wbStickyColorRow" class="hidden flex items-center gap-2">
+          <span class="text-xs font-medium text-slate-600">Màu giấy nhớ:</span>
+          <button type="button" data-sticky-bg="#fef08a" class="wb-sticky-color w-6 h-6 rounded-full bg-yellow-200 border-2 border-indigo-600"></button>
+          <button type="button" data-sticky-bg="#fbcfe8" class="wb-sticky-color w-6 h-6 rounded-full bg-pink-200 border border-slate-300"></button>
+          <button type="button" data-sticky-bg="#bfdbfe" class="wb-sticky-color w-6 h-6 rounded-full bg-blue-200 border border-slate-300"></button>
+          <button type="button" data-sticky-bg="#bbf7d0" class="wb-sticky-color w-6 h-6 rounded-full bg-green-200 border border-slate-300"></button>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="cancelWbTextBtn" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button type="button" id="confirmWbTextBtn" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Đặt lên bảng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ALERTS & REMINDERS CENTER ==================== -->
+  <div id="alertsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-end">
+    <div class="bg-white w-full max-w-md h-full shadow-2xl flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+            <i data-lucide="bell-ring" class="w-5 h-5 text-rose-600"></i>
+            Trung tâm cảnh báo
+          </h3>
+          <p class="text-xs text-slate-500">Tự động tính lịch nhắc theo 3 mức độ quan trọng</p>
+        </div>
+        <button id="closeAlertsModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="alertsModalList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SHARE & MULTI-USER SYNC ==================== -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+          <i data-lucide="share-2" class="w-5 h-5 text-indigo-600"></i>
+          Chia sẻ Workspace cho nhiều người dùng
+        </h3>
+        <button id="closeShareModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 space-y-1">
+          <div class="font-bold text-sm">Cách chia sẻ trang web này cho người khác cùng xài:</div>
+          <p class="leading-relaxed">
+            1. <strong>Gửi trực tiếp file HTML</strong> này hoặc kéo thả lên <strong>Netlify Drop / GitHub Pages</strong> để có link web công khai miễn phí.<br/>
+            2. Mỗi người dùng sẽ có bộ dữ liệu riêng lưu trên trình duyệt, hoặc dùng <strong>Mã chia sẻ / File JSON</strong> bên dưới để đồng bộ lịch & bảng nháp cho nhau.
+          </p>
+        </div>
+
+        <!-- Export / Import JSON -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="exportJsonBtn" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Xuất file Workspace (.json)
+          </button>
+          <label class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i> Nhập file Workspace (.json)
+            <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Shareable Code / Snapshot -->
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-700">Mã đồng bộ nhanh (Note + Thời khóa biểu):</span>
+            <button id="generateShareCodeBtn" class="text-indigo-600 hover:text-indigo-800 font-semibold">Tạo mã mới</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="shareCodeOutput" type="text" readonly placeholder="Nhấn 'Tạo mã mới' để sao chép gửi cho bạn bè..." class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700 outline-none" />
+            <button id="copyShareCodeBtn" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium shrink-0">Sao chép</button>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <span class="font-bold text-slate-700">Nhập mã từ người khác:</span>
+          <div class="flex gap-2">
+            <input id="shareCodeInput" type="text" placeholder="Dán mã chia sẻ vào đây..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-slate-700 outline-none focus:border-indigo-500" />
+            <button id="applyShareCodeBtn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium shrink-0">Áp dụng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & STORAGE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'smart_workspace_v1_state';
+
+    function getLocalToday() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function formatDateISO(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateVN(isoDate) {
+      if (!isoDate) return '';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}`;
+    }
+
+    function formatFullDateVN(isoDate) {
+      if (!isoDate) return '';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function addDays(dateObj, days) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function getMondayOfWeek(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay(); // 0=Sun, 1=Mon, ...
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function createDefaultState() {
+      const today = getLocalToday();
+      const tomorrow = addDays(today, 1);
+      const in2Days = addDays(today, 2);
+      const nextWed = addDays(getMondayOfWeek(today), 9); // Thứ 4 tuần sau (e.g., 30/11 -> 09/12)
+
+      return {
+        gdocUrl: '',
+        tasks: [
+          {
+            id: 't_sample_1',
+            title: 'Hoàn thiện báo cáo tiến độ tuần',
+            date: formatDateISO(today),
+            time: '23:00',
+            priority: 3,
+            done: false,
+            source: 'note',
+            rawNote: 'Hoàn thiện báo cáo tiến độ tuần hôm nay 23h',
+            note: 'Kiểm tra lại số liệu và biểu đồ trước khi gửi'
+          },
+          {
+            id: 't_sample_2',
+            title: 'Nộp bài tập phân tích hệ thống',
+            date: formatDateISO(tomorrow),
+            time: '09:00',
+            priority: 2,
+            done: false,
+            source: 'gdocs',
+            rawNote: 'Nộp bài tập phân tích hệ thống ngày mai 9h',
+            note: 'Đồng bộ từ Google Docs'
+          },
+          {
+            id: 't_sample_3',
+            title: 'Ôn tập chương 4 & chuẩn bị câu hỏi',
+            date: formatDateISO(today),
+            time: '15:00',
+            priority: 1,
+            done: true,
+            source: 'schedule',
+            rawNote: '',
+            note: 'Đã hoàn thành đúng tiến độ'
+          },
+          {
+            id: 't_sample_4',
+            title: 'Họp nhóm đồ án môn học',
+            date: formatDateISO(nextWed),
+            time: '00:00',
+            priority: 2,
+            done: false,
+            source: 'note',
+            rawNote: 'Họp nhóm đồ án môn học thứ tư tuần sau',
+            note: 'Mặc định 00:00 do không nhập giờ cụ thể'
+          },
+          {
+            id: 't_sample_5',
+            title: 'Lên kế hoạch sprint tuần tới',
+            date: formatDateISO(in2Days),
+            time: '14:00',
+            priority: 1,
+            done: true,
+            source: 'schedule',
+            rawNote: '',
+            note: ''
+          }
+        ],
+        whiteboard: {
+          bg: 'dots',
+          objects: [
+            {
+              id: 'wb_intro_sticky',
+              type: 'sticky',
+              x: 110,
+              y: 60,
+              w: 250,
+              h: 165,
+              bg: '#fef08a',
+              text: 'Mẹo dùng Bảng Nháp:\n• Nhấn Ctrl+V để dán ảnh trực tiếp từ Clipboard\n• Kéo thả file (.png, .txt, .csv, .md) vào bảng\n• Dùng công cụ bên trái để vẽ, tạo hình & giấy nhớ!'
+            }
+          ]
+        }
+      };
+    }
+
+    let state = loadState();
+    let currentWeekOffset = 0;
+    let priorityQueue = [];
+    let weeklyBarChartInstance = null;
+    let priorityDoughnutInstance = null;
+
+    function loadState() {
+      try {
+        // Check URL hash for shared state first
+        if (window.location.hash && window.location.hash.startsWith('#share=')) {
+          const encoded = window.location.hash.slice(7);
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+          if (decoded && Array.isArray(decoded.tasks)) {
+            const base = createDefaultState();
+            base.tasks = decoded.tasks;
+            base.gdocUrl = decoded.gdocUrl || '';
+            return base;
+          }
+        }
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tasks)) {
+            if (!parsed.whiteboard) parsed.whiteboard = { bg: 'dots', objects: [] };
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // Fallback silently in sandboxed environments
+      }
+      return createDefaultState();
+    }
+
+    function saveState() {
+      try {
+        // Avoid storing huge base64 images if quota exceeded
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        try {
+          const lite = { ...state, whiteboard: { bg: state.whiteboard.bg, objects: state.whiteboard.objects.filter(o => o.type !== 'image') } };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+        } catch (err) {
+          // Ignore storage quota errors
+        }
+      }
+    }
+
+    // =========================================================================
+    // 2. VIETNAMESE NLP DATE & TIME PARSER
+    // =========================================================================
+    function normalizeVN(str) {
+      return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    }
+
+    function parseVietnameseNote(text, baseDate = getLocalToday()) {
+      const raw = text.trim();
+      if (!raw) return null;
+
+      let targetDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+      let dateFound = false;
+      let matchedDatePhrase = '';
+      let hour = 0;
+      let minute = 0;
+      let timeFound = false;
+      let matchedTimePhrase = '';
+
+      const norm = normalizeVN(raw);
+
+      // 1. Parse Time (e.g., "14h30", "9h", "14:30", "3h chieu", "8 gio 15 toi")
+      const timeRegex = /(?:luc\s+)?(\d{1,2})\s*(?:h|gio|:)\s*(\d{1,2})?\s*(sang|trua|chieu|toi|dem|am|pm)?\b/i;
+      const timeMatch = norm.match(timeRegex);
+      if (timeMatch) {
+        let h = parseInt(timeMatch[1], 10);
+        let m = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+        const period = (timeMatch[3] || '').toLowerCase();
+        if (h >= 0 && h <= 24 && m >= 0 && m <= 59) {
+          if ((period === 'chieu' || period === 'toi' || period === 'pm') && h < 12) h += 12;
+          if (period === 'trua' && h < 11) h += 12;
+          if ((period === 'sang' || period === 'am') && h === 12) h = 0;
+          if (h === 24) h = 0;
+          hour = h;
+          minute = m;
+          timeFound = true;
+          matchedTimePhrase = timeMatch[0];
+        }
+      }
+
+      // 2. Parse explicit DD/MM(/YYYY) or "ngay DD thang MM"
+      const explicitSlash = norm.match(/(?:ngay\s+)?(\d{1,2})\s*[\/\-]\s*(\d{1,2})(?:\s*[\/\-]\s*(\d{2,4}))?/);
+      const explicitWords = norm.match(/ngay\s+(\d{1,2})\s+thang\s+(\d{1,2})(?:\s+nam\s+(\d{4}))?/);
+      const explicitMatch = explicitWords || explicitSlash;
+
+      if (explicitMatch) {
+        const d = parseInt(explicitMatch[1], 10);
+        const m = parseInt(explicitMatch[2], 10);
+        let y = explicitMatch[3] ? parseInt(explicitMatch[3], 10) : baseDate.getFullYear();
+        if (y < 100) y += 2000;
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          let candidate = new Date(y, m - 1, d);
+          // If no year specified and date is > 60 days in the past, roll to next year
+          if (!explicitMatch[3] && (baseDate - candidate) > 60 * 86400000) {
+            candidate = new Date(y + 1, m - 1, d);
+          }
+          targetDate = candidate;
+          dateFound = true;
+          matchedDatePhrase = explicitMatch[0];
+        }
+      }
+
+      // 3. Parse weekday + week modifier: "thu tu tuan sau", "thu 4 tuan nay", "chu nhat tuan sau", "t5"
+      if (!dateFound) {
+        const weekdayMap = {
+          '2': 0, 'hai': 0,
+          '3': 1, 'ba': 1,
+          '4': 2, 'tu': 2, 'bon': 2,
+          '5': 3, 'nam': 3,
+          '6': 4, 'sau': 4,
+          '7': 5, 'bay': 5,
+          'cn': 6, 'chu nhat': 6
+        };
+        const wdRegex = /(?:(chu\s+nhat|cn)|(?:thu|t)\s*(hai|ba|tu|bon|nam|sau|bay|[2-7]))(?:\s+(tuan\s+(?:sau|toi|nay)))?/i;
+        const wdMatch = norm.match(wdRegex);
+        if (wdMatch) {
+          const wdKey = wdMatch[1] ? (wdMatch[1].includes('chu') ? 'chu nhat' : 'cn') : wdMatch[2].toLowerCase();
+          const wdOffset = weekdayMap[wdKey]; // 0 = Mon ... 6 = Sun
+          const weekMod = (wdMatch[3] || '').toLowerCase();
+          const currentMonday = getMondayOfWeek(baseDate);
+
+          if (weekMod.includes('sau') || weekMod.includes('toi')) {
+            // Next week's Monday + wdOffset (e.g., Mon 30/11 + 7 + 2 = Wed 9/12)
+            targetDate = addDays(currentMonday, 7 + wdOffset);
+          } else if (weekMod.includes('nay')) {
+            targetDate = addDays(currentMonday, wdOffset);
+          } else {
+            // Nearest upcoming weekday (or today if same day)
+            let candidate = addDays(currentMonday, wdOffset);
+            if (candidate < baseDate) {
+              candidate = addDays(candidate, 7);
+            }
+            targetDate = candidate;
+          }
+          dateFound = true;
+          matchedDatePhrase = wdMatch[0];
+        }
+      }
+
+      // 4. Parse relative phrases: "hom nay", "ngay mai", "ngay mot", "X ngay nua", "tuan sau", "cuoi tuan"
+      if (!dateFound) {
+        const relDaysMatch = norm.match(/(\d+)\s+ngay\s+(?:nua|toi)/);
+        const relWeeksMatch = norm.match(/(\d+)\s+tuan\s+(?:nua|toi)/);
+        if (relDaysMatch) {
+          targetDate = addDays(baseDate, parseInt(relDaysMatch[1], 10));
+          dateFound = true;
+          matchedDatePhrase = relDaysMatch[0];
+        } else if (relWeeksMatch) {
+          targetDate = addDays(baseDate, parseInt(relWeeksMatch[1], 10) * 7);
+          dateFound = true;
+          matchedDatePhrase = relWeeksMatch[0];
+        } else if (/\b(ngay\s+mot|mot)\b/.test(norm)) {
+          targetDate = addDays(baseDate, 2);
+          dateFound = true;
+          matchedDatePhrase = 'ngày mốt';
+        } else if (/\b(ngay\s+mai|mai)\b/.test(norm)) {
+          targetDate = addDays(baseDate, 1);
+          dateFound = true;
+          matchedDatePhrase = 'ngày mai';
+        } else if (/\bhom\s+nay\b/.test(norm)) {
+          targetDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+          dateFound = true;
+          matchedDatePhrase = 'hôm nay';
+        } else if (/\bcuoi\s+tuan\b/.test(norm)) {
+          const mon = getMondayOfWeek(baseDate);
+          targetDate = addDays(mon, 5); // Thứ 7
+          if (targetDate < baseDate) targetDate = addDays(targetDate, 7);
+          dateFound = true;
+          matchedDatePhrase = 'cuối tuần';
+        } else if (/\btuan\s+(sau|toi)\b/.test(norm)) {
+          targetDate = addDays(baseDate, 7);
+          dateFound = true;
+          matchedDatePhrase = 'tuần sau';
+        }
+      }
+
+      // Clean title lightly (keep original meaningful text)
+      let cleanTitle = raw.replace(/^[-*•\d.)\s]+/, '').trim();
+      if (!cleanTitle) cleanTitle = raw;
+
+      const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      return {
+        title: cleanTitle,
+        date: formatDateISO(targetDate),
+        time: timeStr,
+        dateFound,
+        timeFound,
+        matchedDatePhrase,
+        matchedTimePhrase
+      };
+    }
+
+    // =========================================================================
+    // 3. PRIORITY & REMINDER ENGINE (EXACT RULES FOR LEVEL 1, 2, 3)
+    // =========================================================================
+    const PRIORITY_META = {
+      1: {
+        label: 'Mức 1 - Việc cần làm',
+        short: 'Mức 1',
+        badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
+        cardBorder: 'border-l-4 border-l-sky-500',
+        weight: 1,
+        ruleText: 'Cảnh báo trước 12h và trước hạn 2h'
+      },
+      2: {
+        label: 'Mức 2 - Việc cần thiết',
+        short: 'Mức 2',
+        badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+        cardBorder: 'border-l-4 border-l-amber-500',
+        weight: 2,
+        ruleText: 'Trước 1 ngày; 12h cuối nhắc 4h/lần nếu chưa tick'
+      },
+      3: {
+        label: 'Mức 3 - Cực kì quan trọng',
+        short: 'Mức 3',
+        badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+        cardBorder: 'border-l-4 border-l-rose-600',
+        weight: 3,
+        ruleText: 'Trước 3 ngày; 24h cuối nhắc 3h/lần nếu chưa tick'
+      }
+    };
+
+    function getTaskDeadline(task) {
+      const time = task.time || '00:00';
+      const [y, m, d] = task.date.split('-').map(Number);
+      const [hh, mm] = time.split(':').map(Number);
+      return new Date(y, m - 1, d, hh, mm, 0);
+    }
+
+    // Computes all alert trigger timestamps for a task according to Mức 1 / 2 / 3
+    function computeAlertStatus(task, now = new Date()) {
+      if (task.done) return { status: 'done', active: false, label: 'Đã hoàn thành', nextAlert: null };
+      const deadline = getTaskDeadline(task);
+      const diffMs = deadline - now;
+      const diffHours = diffMs / 3600000;
+
+      if (diffHours < 0) {
+        return {
+          status: 'overdue',
+          active: true,
+          severity: 3,
+          label: `Quá hạn ${Math.abs(diffHours).toFixed(1)} giờ — Cần xử lý ngay!`,
+          detail: PRIORITY_META[task.priority].ruleText
+        };
+      }
+
+      if (task.priority === 1) {
+        // Level 1: warn at 12h before, remind at 2h before
+        if (diffHours <= 2) {
+          return { status: 'urgent', active: true, severity: 2, label: `Nhắc hạn cuối (còn ${formatRemaining(diffMs)})`, detail: 'Mức 1: Cảnh báo mốc trước 2 tiếng' };
+        }
+        if (diffHours <= 12) {
+          return { status: 'warning', active: true, severity: 1, label: `Cảnh báo trước 12h (còn ${formatRemaining(diffMs)})`, detail: 'Mức 1: Sẽ nhắc lại khi còn 2 tiếng' };
+        }
+        return { status: 'upcoming', active: false, severity: 0, label: `Còn ${formatRemaining(diffMs)}`, detail: 'Cảnh báo đầu tiên trước hạn 12 tiếng' };
+      }
+
+      if (task.priority === 2) {
+        // Level 2: warn at 24h before; within 12h repeat every 4h until checked
+        if (diffHours <= 12) {
+          const nextStepHours = Math.floor(diffHours / 4) * 4;
+          return {
+            status: 'urgent',
+            active: true,
+            severity: 2,
+            label: `Nhắc định kỳ 4h/lần (còn ${formatRemaining(diffMs)})`,
+            detail: `Mức 2: Chưa tick hoàn thành — nhắc liên tục 4 tiếng/lần (mốc kế: -${nextStepHours}h)`
+          };
+        }
+        if (diffHours <= 24) {
+          return { status: 'warning', active: true, severity: 1, label: `Cảnh báo trước 1 ngày (còn ${formatRemaining(diffMs)})`, detail: 'Mức 2: Khi còn 12 tiếng sẽ nhắc 4h/lần' };
+        }
+        return { status: 'upcoming', active: false, severity: 0, label: `Còn ${formatRemaining(diffMs)}`, detail: 'Cảnh báo đầu tiên trước hạn 1 ngày' };
+      }
+
+      // Level 3: warn at 72h (3 days) before; within 24h repeat every 3h until checked
+      if (diffHours <= 24) {
+        const nextStepHours = Math.floor(diffHours / 3) * 3;
+        return {
+          status: 'urgent',
+          active: true,
+          severity: 3,
+          label: `KHẨN CẤP: Nhắc 3h/lần (còn ${formatRemaining(diffMs)})`,
+          detail: `Mức 3: Chưa tick hoàn thành — nhắc liên tục 3 tiếng/lần (mốc kế: -${nextStepHours}h)`
+        };
+      }
+      if (diffHours <= 72) {
+        return { status: 'warning', active: true, severity: 2, label: `Cảnh báo trước 3 ngày (còn ${formatRemaining(diffMs)})`, detail: 'Mức 3: Khi còn 24 tiếng sẽ nhắc 3h/lần' };
+      }
+      return { status: 'upcoming', active: false, severity: 0, label: `Còn ${formatRemaining(diffMs)}`, detail: 'Cảnh báo đầu tiên trước hạn 3 ngày' };
+    }
+
+    function formatRemaining(ms) {
+      const totalMins = Math.max(0, Math.round(ms / 60000));
+      const days = Math.floor(totalMins / 1440);
+      const hours = Math.floor((totalMins % 1440) / 60);
+      const mins = totalMins % 60;
+      if (days > 0) return `${days} ngày ${hours}g`;
+      if (hours > 0) return `${hours}g ${mins}p`;
+      return `${mins} phút`;
+    }
+
+    // =========================================================================
+    // 4. UI HELPERS & TOASTS
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-600 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & RENDER ORCHESTRATION
+    // =========================================================================
+    let activeTab = 'note';
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = `nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+          isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+      document.getElementById('tab-note').classList.toggle('active', tabName === 'note');
+      document.getElementById('tab-schedule').classList.toggle('active', tabName === 'schedule');
+      document.getElementById('tab-draft').classList.toggle('active', tabName === 'draft');
+
+      if (tabName === 'schedule') {
+        renderScheduleAndStats();
+      } else if (tabName === 'draft') {
+        setTimeout(() => {
+          resizeWbCanvas();
+          renderWhiteboard();
+        }, 30);
+      } else {
+        renderNotesTab();
+      }
+    }
+
+    function renderAll() {
+      const today = getLocalToday();
+      const wdNames = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+      document.getElementById('headerDateText').textContent = `${wdNames[today.getDay()]}, ${formatFullDateVN(formatDateISO(today))}`;
+
+      renderAlerts();
+      renderNotesTab();
+      if (activeTab === 'schedule') {
+        renderScheduleAndStats();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. TAB 1 LOGIC: NOTES + NLP + GOOGLE DOCS
+    // =========================================================================
+    function updateNlpPreview() {
+      const val = document.getElementById('noteInput').value;
+      const dateEl = document.getElementById('nlpDetectedDate');
+      const timeEl = document.getElementById('nlpDetectedTime');
+      const titleEl = document.getElementById('nlpDetectedTitle');
+
+      if (!val.trim()) {
+        dateEl.textContent = 'Chưa nhập nội dung';
+        timeEl.classList.add('hidden');
+        titleEl.textContent = '';
+        return;
+      }
+      const parsed = parseVietnameseNote(val);
+      if (!parsed) return;
+      const dObj = new Date(parsed.date + 'T00:00:00');
+      const wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dObj.getDay()];
+      dateEl.textContent = `${wd}, ${formatFullDateVN(parsed.date)}${parsed.dateFound ? '' : ' (mặc định hôm nay)'}`;
+      timeEl.textContent = parsed.timeFound ? `Lúc ${parsed.time}` : '00:00 (mặc định)';
+      timeEl.classList.remove('hidden');
+      titleEl.textContent = parsed.title;
+    }
+
+    function openPriorityModalForQueue(items) {
+      if (!items.length) return;
+      priorityQueue = items;
+      showNextInPriorityQueue();
+    }
+
+    function showNextInPriorityQueue() {
+      const modal = document.getElementById('priorityModal');
+      if (!priorityQueue.length) {
+        modal.classList.add('hidden');
+        renderAll();
+        return;
+      }
+      const item = priorityQueue[0];
+      document.getElementById('priorityQueueSubtitle').textContent =
+        priorityQueue.length > 1
+          ? `Còn ${priorityQueue.length} ghi chú cần chọn mức độ quan trọng`
+          : 'Chọn mức độ cảnh báo trước khi đẩy vào Thời khóa biểu';
+      document.getElementById('pmTitleInput').value = item.title;
+      document.getElementById('pmDateInput').value = item.date;
+      document.getElementById('pmTimeInput').value = item.time || '00:00';
+      modal.classList.remove('hidden');
+    }
+
+    function commitPrioritySelection(level) {
+      if (!priorityQueue.length) return;
+      const item = priorityQueue.shift();
+      const title = document.getElementById('pmTitleInput').value.trim() || item.title;
+      const date = document.getElementById('pmDateInput').value || item.date;
+      const time = document.getElementById('pmTimeInput').value || '00:00';
+
+      state.tasks.unshift({
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title,
+        date,
+        time,
+        priority: Number(level),
+        done: false,
+        source: item.source || 'note',
+        rawNote: item.rawNote || title,
+        note: item.note || ''
+      });
+      saveState();
+      showToast(`Đã đẩy "${title}" (${formatDateVN(date)} ${time}) vào Thời khóa biểu!`, 'success');
+      showNextInPriorityQueue();
+    }
+
+    async function handleSyncGoogleDocs() {
+      const urlInput = document.getElementById('gdocUrlInput').value.trim();
+      const statusBox = document.getElementById('gdocStatusBox');
+      const openLink = document.getElementById('openGdocLink');
+
+      if (!urlInput) {
+        showToast('Vui lòng dán link Google Docs của bạn trước.', 'warning');
+        return;
+      }
+
+      const idMatch = urlInput.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+      if (!idMatch) {
+        statusBox.className = 'mt-3 rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+        statusBox.textContent = 'Link chưa đúng định dạng Google Docs (cần có dạng https://docs.google.com/document/d/...).';
+        statusBox.classList.remove('hidden');
+        return;
+      }
+
+      const docId = idMatch[1];
+      state.gdocUrl = urlInput;
+      saveState();
+      openLink.href = urlInput;
+      openLink.classList.remove('hidden');
+
+      statusBox.className = 'mt-3 rounded-xl p-3 text-xs border bg-blue-50 border-blue-200 text-blue-800';
+      statusBox.textContent = 'Đang kết nối tới Google Docs để tải nội dung...';
+      statusBox.classList.remove('hidden');
+
+      try {
+        const exportUrl = `https://docs.google.com/document/d/${docId}/export?format=txt`;
+        const resp = await fetch(exportUrl);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        if (!text.trim()) throw new Error('Empty');
+
+        document.getElementById('gdocManualText').value = text.trim();
+        statusBox.className = 'mt-3 rounded-xl p-3 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800';
+        statusBox.textContent = 'Đã tải nội dung từ Google Docs thành công! Hãy xác nhận mức độ quan trọng cho từng việc.';
+        parseBulkTextToQueue(text, 'gdocs');
+      } catch (err) {
+        statusBox.className = 'mt-3 rounded-xl p-3 text-xs border bg-amber-50 border-amber-200 text-amber-900';
+        statusBox.innerHTML = 'Đã lưu link Google Docs của bạn. Do tài liệu đang ở chế độ riêng tư hoặc trình duyệt hạn chế tải trực tiếp, bạn hãy <strong>copy nội dung từ Google Docs dán vào ô bên dưới</strong> (hoặc tải file .txt xuất từ Google Docs) rồi nhấn <em>Phân tích nhiều dòng</em>.';
+      }
+    }
+
+    function parseBulkTextToQueue(rawText, source = 'gdocs') {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 2);
+      if (!lines.length) {
+        showToast('Không có dòng nội dung nào để phân tích.', 'warning');
+        return;
+      }
+      const items = lines.map(line => {
+        const parsed = parseVietnameseNote(line);
+        return {
+          title: parsed.title,
+          date: parsed.date,
+          time: parsed.time,
+          source,
+          rawNote: line,
+          note: source === 'gdocs' ? 'Nhập từ Google Docs' : ''
+        };
+      });
+      openPriorityModalForQueue(items);
+    }
+
+    function renderNotesTab() {
+      // Restore saved gdoc URL
+      const gdocInput = document.getElementById('gdocUrlInput');
+      const openLink = document.getElementById('openGdocLink');
+      if (state.gdocUrl && !gdocInput.value) {
+        gdocInput.value = state.gdocUrl;
+        openLink.href = state.gdocUrl;
+        openLink.classList.remove('hidden');
+      }
+
+      const filterP = document.getElementById('noteFilterPriority').value;
+      const listEl = document.getElementById('notesListContainer');
+      const filtered = state.tasks.filter(t => filterP === 'all' || String(t.priority) === filterP);
+      document.getElementById('notesCountBadge').textContent = filtered.length;
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="text-center py-8 text-xs text-slate-400">Chưa có ghi chú nào phù hợp bộ lọc.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(task => {
+        const meta = PRIORITY_META[task.priority] || PRIORITY_META[1];
+        const alertInfo = computeAlertStatus(task);
+        const sourceTag = task.source === 'gdocs' ? 'Google Docs' : task.source === 'note' ? 'Từ Note' : 'Tự xếp lịch';
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 ${meta.cardBorder} bg-white hover:shadow-xs transition flex items-start justify-between gap-3 ${task.done ? 'opacity-65' : ''}">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <input type="checkbox" data-toggle-task="${task.id}" ${task.done ? 'checked' : ''} class="mt-1 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-slate-900 ${task.done ? 'line-through text-slate-500' : ''}">${escapeHtml(task.title)}</div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+                  <span class="px-2 py-0.5 rounded-md font-medium border ${meta.badgeClass}">${meta.short}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium">${formatFullDateVN(task.date)} · ${task.time || '00:00'}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">${sourceTag}</span>
+                </div>
+                <div class="text-[11px] mt-1 ${alertInfo.active ? 'text-rose-600 font-medium' : 'text-slate-500'}">
+                  ${escapeHtml(alertInfo.label)}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-edit-task="${task.id}" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500" title="Chỉnh sửa">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+              <button data-delete-task="${task.id}" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500" title="Xóa">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. ALERTS ENGINE RENDERING
+    // =========================================================================
+    function renderAlerts() {
+      const activeAlerts = [];
+      const allPending = [];
+
+      state.tasks.forEach(task => {
+        if (task.done) return;
+        const info = computeAlertStatus(task);
+        allPending.push({ task, info });
+        if (info.active) activeAlerts.push({ task, info });
+      });
+
+      activeAlerts.sort((a, b) => b.info.severity - a.info.severity || getTaskDeadline(a.task) - getTaskDeadline(b.task));
+      allPending.sort((a, b) => getTaskDeadline(a.task) - getTaskDeadline(b.task));
+
+      // Header badge
+      const badge = document.getElementById('alertBadge');
+      if (activeAlerts.length > 0) {
+        badge.textContent = activeAlerts.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      // Top urgent banner
+      const banner = document.getElementById('urgentAlertBanner');
+      if (activeAlerts.length > 0 && !window._bannerDismissed) {
+        const top = activeAlerts[0];
+        document.getElementById('urgentAlertText').textContent =
+          `[${PRIORITY_META[top.task.priority].short}] ${top.task.title} — ${top.info.label}` +
+          (activeAlerts.length > 1 ? ` (+${activeAlerts.length - 1} cảnh báo khác)` : '');
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Mini upcoming list on Note tab
+      const miniEl = document.getElementById('upcomingRemindersMini');
+      if (!allPending.length) {
+        miniEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Tuyệt vời! Bạn không có nhắc nhở nào đang chờ.</div>';
+      } else {
+        miniEl.innerHTML = allPending.slice(0, 6).map(({ task, info }) => {
+          const meta = PRIORITY_META[task.priority];
+          return `
+            <div class="p-3 rounded-xl border ${info.active ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-bold text-slate-900">${escapeHtml(task.title)}</div>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass} shrink-0">${meta.short}</span>
+              </div>
+              <div class="text-[11px] mt-1 ${info.active ? 'text-rose-700 font-semibold' : 'text-slate-600'}">${escapeHtml(info.label)}</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(info.detail)}</div>
+              <div class="mt-2 flex items-center justify-between">
+                <span class="text-[10px] text-slate-500">Hạn: ${formatDateVN(task.date)} ${task.time || '00:00'}</span>
+                <button data-quick-done="${task.id}" class="text-[11px] font-semibold text-emerald-700 hover:underline">Tick đã làm</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Alerts modal full list
+      const modalList = document.getElementById('alertsModalList');
+      if (!allPending.length) {
+        modalList.innerHTML = '<div class="text-xs text-slate-400 text-center py-10">Tất cả công việc đều đã hoàn thành!</div>';
+      } else {
+        modalList.innerHTML = allPending.map(({ task, info }) => {
+          const meta = PRIORITY_META[task.priority];
+          return `
+            <div class="p-3.5 rounded-xl border ${info.active ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white'}">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${meta.badgeClass}">${meta.label}</span>
+                <span class="text-[11px] text-slate-500">${formatDateVN(task.date)} · ${task.time || '00:00'}</span>
+              </div>
+              <div class="text-sm font-bold text-slate-900">${escapeHtml(task.title)}</div>
+              <div class="text-xs mt-1 ${info.active ? 'text-rose-700 font-semibold' : 'text-slate-600'}">${escapeHtml(info.label)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(info.detail)}</div>
+              <div class="mt-2.5 flex justify-end">
+                <button data-quick-done="${task.id}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">✓ Đánh dấu đã xong</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 8. TAB 2 LOGIC: WEEKLY TIMETABLE & EFFORT STATISTICS
+    // =========================================================================
+    function renderScheduleAndStats() {
+      const today = getLocalToday();
+      const todayIso = formatDateISO(today);
+      const baseMonday = getMondayOfWeek(today);
+      const weekMonday = addDays(baseMonday, currentWeekOffset * 7);
+      const weekSunday = addDays(weekMonday, 6);
+
+      document.getElementById('weekRangeLabel').textContent =
+        `${formatDateVN(formatDateISO(weekMonday))} – ${formatFullDateVN(formatDateISO(weekSunday))}`;
+
+      const dayNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+      const gridEl = document.getElementById('weeklyGrid');
+
+      const weekDates = [];
+      const dailyTotal = [];
+      const dailyDone = [];
+      let totalWeek = 0, doneWeek = 0, overdueWeek = 0;
+      let earnedWeight = 0, totalWeight = 0;
+      const priorityCounts = { 1: 0, 2: 0, 3: 0 };
+
+      const now = new Date();
+      let gridHtml = '';
+
+      for (let i = 0; i < 7; i++) {
+        const dObj = addDays(weekMonday, i);
+        const iso = formatDateISO(dObj);
+        weekDates.push(iso);
+        const isToday = iso === todayIso;
+
+        const dayTasks = state.tasks
+          .filter(t => t.date === iso)
+          .sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00') || b.priority - a.priority);
+
+        const dDone = dayTasks.filter(t => t.done).length;
+        dailyTotal.push(dayTasks.length);
+        dailyDone.push(dDone);
+
+        dayTasks.forEach(t => {
+          totalWeek++;
+          const w = PRIORITY_META[t.priority]?.weight || 1;
+          totalWeight += w;
+          priorityCounts[t.priority] = (priorityCounts[t.priority] || 0) + 1;
+          if (t.done) {
+            doneWeek++;
+            earnedWeight += w;
+          } else if (getTaskDeadline(t) < now) {
+            overdueWeek++;
+          }
+        });
+
+        gridHtml += `
+          <div class="bg-white rounded-2xl border ${isToday ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200'} shadow-xs flex flex-col min-h-[250px] overflow-hidden">
+            <div class="px-3 py-2.5 border-b ${isToday ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50/80 border-slate-100'} flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold ${isToday ? 'text-indigo-700' : 'text-slate-800'}">${dayNames[i]}</div>
+                <div class="text-[11px] ${isToday ? 'text-indigo-600 font-semibold' : 'text-slate-500'}">${formatDateVN(iso)} ${isToday ? '· Hôm nay' : ''}</div>
+              </div>
+              <button data-add-on-date="${iso}" class="p-1 rounded-lg hover:bg-white text-slate-500 hover:text-indigo-600 transition" title="Thêm việc ngày ${formatDateVN(iso)}">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="p-2 flex-1 space-y-2 overflow-y-auto max-h-[340px]">
+              ${dayTasks.length === 0 ? '<div class="text-[11px] text-slate-300 text-center py-6">Trống</div>' : dayTasks.map(t => {
+                const meta = PRIORITY_META[t.priority] || PRIORITY_META[1];
+                return `
+                  <div class="p-2 rounded-xl border border-slate-200 ${meta.cardBorder} bg-white hover:bg-slate-50 transition ${t.done ? 'opacity-60' : ''}">
+                    <div class="flex items-start gap-1.5">
+                      <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 cursor-pointer shrink-0" />
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-semibold text-slate-800 leading-snug ${t.done ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                        <div class="flex items-center justify-between mt-1">
+                          <span class="text-[10px] font-medium text-slate-500">${t.time || '00:00'}</span>
+                          <span class="text-[9px] font-bold px-1.5 py-0.2 rounded border ${meta.badgeClass}">${meta.short}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mt-1.5 pt-1 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+                      <span>${t.source === 'gdocs' ? 'Docs' : t.source === 'note' ? 'Note' : 'Lịch'}</span>
+                      <div class="flex gap-1">
+                        <button data-edit-task="${t.id}" class="hover:text-indigo-600">Sửa</button>
+                        <button data-delete-task="${t.id}" class="hover:text-rose-600">Xóa</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      gridEl.innerHTML = gridHtml;
+
+      // Update KPIs & Weekly Effort Report
+      const pendingWeek = totalWeek - doneWeek;
+      const doneRate = totalWeek > 0 ? Math.round((doneWeek / totalWeek) * 100) : 0;
+      const effortScore = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
+
+      document.getElementById('statTotalWeek').textContent = totalWeek;
+      document.getElementById('statDoneWeek').textContent = doneWeek;
+      document.getElementById('statDoneRate').textContent = `${doneRate}%`;
+      document.getElementById('statPendingWeek').textContent = pendingWeek;
+      document.getElementById('statOverdueWeek').textContent = `${overdueWeek} quá hạn`;
+      document.getElementById('statEffortScore').textContent = effortScore;
+
+      let rankText = 'Chưa có lịch tuần này';
+      let summaryMsg = 'Hãy thêm ghi chú hoặc tự xếp lịch để hệ thống theo dõi nỗ lực tuần của bạn.';
+      if (totalWeek > 0) {
+        if (effortScore >= 85) {
+          rankText = '🏆 Xuất sắc — Nỗ lực rất cao';
+          summaryMsg = `Tuần này bạn đã hoàn thành ${doneWeek}/${totalWeek} việc (điểm nỗ lực ${effortScore}/100), xử lý tốt các đầu việc ưu tiên cao. Hãy duy trì nhịp độ này!`;
+        } else if (effortScore >= 60) {
+          rankText = '🔥 Nỗ lực tốt — Đúng tiến độ';
+          summaryMsg = `Bạn đã hoàn thành ${doneWeek}/${totalWeek} việc (${doneRate}%). Còn ${pendingWeek} việc đang chờ — hãy ưu tiên xử lý các mục Mức 2 và Mức 3 trước hạn.`;
+        } else if (effortScore >= 30) {
+          rankText = '⚡ Đang tăng tốc — Cần tập trung';
+          summaryMsg = `Tiến độ tuần đạt ${doneRate}% (${doneWeek}/${totalWeek} việc). Có ${overdueWeek} việc quá hạn; hãy chia nhỏ công việc vào bảng Nháp để hoàn tất nhanh hơn.`;
+        } else {
+          rankText = '📌 Khởi động tuần — Cần đẩy nhanh';
+          summaryMsg = `Bạn mới hoàn thành ${doneWeek}/${totalWeek} việc trong tuần này. Hãy kiểm tra Trung tâm cảnh báo và tick xong các việc ưu tiên cao sớm nhé!`;
+        }
+      }
+      document.getElementById('effortRankBadge').textContent = rankText;
+      document.getElementById('weeklyEffortSummaryText').textContent = summaryMsg;
+
+      renderCharts(dayNames, dailyDone, dailyTotal.map((t, i) => t - dailyDone[i]), priorityCounts);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCharts(labels, doneData, pendingData, priorityCounts) {
+      if (typeof Chart === 'undefined') return;
+      const barCtx = document.getElementById('weeklyBarChart').getContext('2d');
+      if (weeklyBarChartInstance) weeklyBarChartInstance.destroy();
+      weeklyBarChartInstance = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Đã hoàn thành', data: doneData, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Chưa xong', data: pendingData, backgroundColor: '#e2e8f0', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+
+      const dCtx = document.getElementById('priorityDoughnutChart').getContext('2d');
+      if (priorityDoughnutInstance) priorityDoughnutInstance.destroy();
+      const pVals = [priorityCounts[1] || 0, priorityCounts[2] || 0, priorityCounts[3] || 0];
+      const hasData = pVals.some(v => v > 0);
+      priorityDoughnutInstance = new Chart(dCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Mức 1 (Cần làm)', 'Mức 2 (Cần thiết)', 'Mức 3 (Cực quan trọng)'],
+          datasets: [{
+            data: hasData ? pVals : [1],
+            backgroundColor: hasData ? ['#0ea5e9', '#f59e0b', '#e11d48'] : ['#e2e8f0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. TAB 3 LOGIC: INTERACTIVE WHITEBOARD (WEBWHITEBOARD STYLE)
+    // =========================================================================
+    const wbCanvas = document.getElementById('wbCanvas');
+    const wbCtx = wbCanvas.getContext('2d');
+    const wbContainer = document.getElementById('wbContainer');
+
+    let wbTool = 'pen';
+    let wbColor = '#0f172a';
+    let wbSize = 4;
+    let wbZoom = 1;
+    let wbPanX = 0;
+    let wbPanY = 0;
+    let wbHistory = [];
+    let wbRedoStack = [];
+    let wbSelectedId = null;
+
+    let isPointerDown = false;
+    let isPanning = false;
+    let panStart = { x: 0, y: 0 };
+    let currentDrawObj = null;
+    let dragOffset = { x: 0, y: 0 };
+    let isResizing = false;
+    let pendingTextPos = null;
+    let pendingTextMode = 'text';
+    let selectedStickyBg = '#fef08a';
+    const imageCache = new Map();
+
+    function pushWbHistory() {
+      wbHistory.push(JSON.stringify(state.whiteboard.objects));
+      if (wbHistory.length > 40) wbHistory.shift();
+      wbRedoStack = [];
+    }
+
+    function resizeWbCanvas() {
+      const rect = wbContainer.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      wbCanvas.width = rect.width * dpr;
+      wbCanvas.height = rect.height * dpr;
+      wbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function screenToWorld(clientX, clientY) {
+      const rect = wbCanvas.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - wbPanX) / wbZoom,
+        y: (clientY - rect.top - wbPanY) / wbZoom
+      };
+    }
+
+    function getObjectBounds(obj) {
+      if (obj.type === 'rect' || obj.type === 'circle' || obj.type === 'sticky' || obj.type === 'image' || obj.type === 'card') {
+        const x = Math.min(obj.x, obj.x + obj.w);
+        const y = Math.min(obj.y, obj.y + obj.h);
+        return { x, y, w: Math.abs(obj.w), h: Math.abs(obj.h) };
+      }
+      if (obj.type === 'text') {
+        const lines = (obj.text || '').split('\n');
+        const maxLen = Math.max(...lines.map(l => l.length), 4);
+        return { x: obj.x, y: obj.y - 20, w: Math.max(80, maxLen * 9.5), h: lines.length * 24 + 8 };
+      }
+      if (obj.type === 'arrow') {
+        const x = Math.min(obj.x1, obj.x2) - 8;
+        const y = Math.min(obj.y1, obj.y2) - 8;
+        return { x, y, w: Math.abs(obj.x2 - obj.x1) + 16, h: Math.abs(obj.y2 - obj.y1) + 16 };
+      }
+      if (obj.type === 'stroke' && obj.points && obj.points.length) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        obj.points.forEach(p => {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        });
+        return { x: minX - 6, y: minY - 6, w: maxX - minX + 12, h: maxY - minY + 12 };
+      }
+      return { x: 0, y: 0, w: 0, h: 0 };
+    }
+
+    function hitTestObjects(wx, wy) {
+      const objs = state.whiteboard.objects;
+      for (let i = objs.length - 1; i >= 0; i--) {
+        const b = getObjectBounds(objs[i]);
+        if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+          return objs[i];
+        }
+      }
+      return null;
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+      const paragraphs = String(text || '').split('\n');
+      let curY = y;
+      paragraphs.forEach(para => {
+        const words = para.split(' ');
+        let line = '';
+        for (let n = 0; n < words.length; n++) {
+          const testLine = line ? line + ' ' + words[n] : words[n];
+          if (ctx.measureText(testLine).width > maxWidth && line) {
+            ctx.fillText(line, x, curY);
+            line = words[n];
+            curY += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        ctx.fillText(line, x, curY);
+        curY += lineHeight;
+      });
+    }
+
+    function drawObject(ctx, obj) {
+      ctx.save();
+      if (obj.type === 'stroke') {
+        if (!obj.points || obj.points.length < 2) { ctx.restore(); return; }
+        ctx.beginPath();
+        ctx.strokeStyle = obj.color;
+        ctx.lineWidth = obj.size;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (obj.highlighter) ctx.globalAlpha = 0.35;
+        ctx.moveTo(obj.points[0].x, obj.points[0].y);
+        for (let i = 1; i < obj.points.length; i++) {
+          ctx.lineTo(obj.points[i].x, obj.points[i].y);
+        }
+        ctx.stroke();
+      } else if (obj.type === 'rect') {
+        ctx.strokeStyle = obj.color;
+        ctx.lineWidth = obj.size;
+        ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+      } else if (obj.type === 'circle') {
+        ctx.strokeStyle = obj.color;
+        ctx.lineWidth = obj.size;
+        ctx.beginPath();
+        ctx.ellipse(obj.x + obj.w / 2, obj.y + obj.h / 2, Math.abs(obj.w / 2), Math.abs(obj.h / 2), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (obj.type === 'arrow') {
+        ctx.strokeStyle = obj.color;
+        ctx.fillStyle = obj.color;
+        ctx.lineWidth = obj.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(obj.x1, obj.y1);
+        ctx.lineTo(obj.x2, obj.y2);
+        ctx.stroke();
+        const angle = Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1);
+        const headLen = 12 + obj.size * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(obj.x2, obj.y2);
+        ctx.lineTo(obj.x2 - headLen * Math.cos(angle - Math.PI / 6), obj.y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(obj.x2 - headLen * Math.cos(angle + Math.PI / 6), obj.y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+      } else if (obj.type === 'text') {
+        ctx.fillStyle = obj.color || '#0f172a';
+        ctx.font = '600 17px Inter, sans-serif';
+        const lines = String(obj.text || '').split('\n');
+        lines.forEach((ln, idx) => ctx.fillText(ln, obj.x, obj.y + idx * 24));
+      } else if (obj.type === 'sticky') {
+        ctx.shadowColor = 'rgba(15,23,42,0.12)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = obj.bg || '#fef08a';
+        ctx.beginPath();
+        ctx.roundRect(obj.x, obj.y, obj.w, obj.h, 12);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(15,23,42,0.08)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '500 13px Inter, sans-serif';
+        drawWrappedText(ctx, obj.text, obj.x + 14, obj.y + 26, obj.w - 28, 20);
+      } else if (obj.type === 'card') {
+        // Imported text/CSV/MD file card
+        ctx.shadowColor = 'rgba(15,23,42,0.1)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(obj.x, obj.y, obj.w, obj.h, 12);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // Header strip
+        ctx.fillStyle = '#eef2ff';
+        ctx.beginPath();
+        ctx.roundRect(obj.x, obj.y, obj.w, 32, [12, 12, 0, 0]);
+        ctx.fill();
+        ctx.fillStyle = '#3730a3';
+        ctx.font = '700 12px Inter, sans-serif';
+        ctx.fillText('📄 ' + (obj.title || 'Dữ liệu file'), obj.x + 12, obj.y + 20);
+        ctx.fillStyle = '#334155';
+        ctx.font = '400 12px monospace';
+        drawWrappedText(ctx, obj.text, obj.x + 12, obj.y + 50, obj.w - 24, 18);
+      } else if (obj.type === 'image') {
+        let img = imageCache.get(obj.id);
+        if (!img) {
+          img = new Image();
+          img.onload = () => renderWhiteboard();
+          img.src = obj.src;
+          imageCache.set(obj.id, img);
+        }
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.shadowColor = 'rgba(15,23,42,0.12)';
+          ctx.shadowBlur = 10;
+          ctx.drawImage(img, obj.x, obj.y, obj.w, obj.h);
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+        }
+      }
+      ctx.restore();
+    }
+
+    function renderWhiteboard() {
+      const rect = wbContainer.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      wbCtx.clearRect(0, 0, rect.width, rect.height);
+
+      wbCtx.save();
+      wbCtx.translate(wbPanX, wbPanY);
+      wbCtx.scale(wbZoom, wbZoom);
+
+      state.whiteboard.objects.forEach(obj => drawObject(wbCtx, obj));
+      if (currentDrawObj) drawObject(wbCtx, currentDrawObj);
+
+      // Draw selection box & resize handle
+      if (wbSelectedId) {
+        const sel = state.whiteboard.objects.find(o => o.id === wbSelectedId);
+        if (sel) {
+          const b = getObjectBounds(sel);
+          wbCtx.save();
+          wbCtx.strokeStyle = '#4f46e5';
+          wbCtx.lineWidth = 1.5 / wbZoom;
+          wbCtx.setLineDash([5 / wbZoom, 4 / wbZoom]);
+          wbCtx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+          if (['image', 'sticky', 'card', 'rect', 'circle'].includes(sel.type)) {
+            wbCtx.setLineDash([]);
+            wbCtx.fillStyle = '#4f46e5';
+            wbCtx.fillRect(b.x + b.w - 2, b.y + b.h - 2, 10 / wbZoom, 10 / wbZoom);
+          }
+          wbCtx.restore();
+        }
+      }
+      wbCtx.restore();
+
+      document.getElementById('wbZoomResetBtn').textContent = Math.round(wbZoom * 100) + '%';
+      document.getElementById('wbDeleteSelectedBtn').classList.toggle('hidden', !wbSelectedId);
+    }
+
+    function setWbTool(tool) {
+      wbTool = tool;
+      if (tool !== 'select') wbSelectedId = null;
+      document.querySelectorAll('.wb-tool-btn').forEach(btn => {
+        const active = btn.dataset.tool === tool;
+        btn.className = `wb-tool-btn p-2 rounded-xl transition ${
+          active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+        }`;
+      });
+      wbContainer.classList.remove('cursor-crosshair', 'cursor-grab', 'cursor-text');
+      if (tool === 'pan') wbContainer.classList.add('cursor-grab');
+      else if (tool === 'text') wbContainer.classList.add('cursor-text');
+      else if (tool !== 'select') wbContainer.classList.add('cursor-crosshair');
+      renderWhiteboard();
+    }
+
+    function addImageToWhiteboard(dataUrl, label = 'Ảnh') {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 380;
+        const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
+        const w = Math.round(img.naturalWidth * scale);
+        const h = Math.round(img.naturalHeight * scale);
+        const rect = wbContainer.getBoundingClientRect();
+        const cx = (rect.width / 2 - wbPanX) / wbZoom - w / 2;
+        const cy = (rect.height / 2 - wbPanY) / wbZoom - h / 2;
+
+        pushWbHistory();
+        const obj = {
+          id: 'wb_img_' + Date.now(),
+          type: 'image',
+          x: Math.max(40, cx),
+          y: Math.max(40, cy),
+          w,
+          h,
+          src: dataUrl
+        };
+        imageCache.set(obj.id, img);
+        state.whiteboard.objects.push(obj);
+        wbSelectedId = obj.id;
+        setWbTool('select');
+        saveState();
+        renderWhiteboard();
+        showToast(`Đã chèn ${label} vào bảng nháp!`, 'success');
+      };
+      img.src = dataUrl;
+    }
+
+    function handleWhiteboardFile(file) {
+      if (!file) return;
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = e => addImageToWhiteboard(e.target.result, `ảnh "${file.name}"`);
+        reader.readAsDataURL(file);
+        return;
+      }
+      // Text / CSV / MD / JSON file -> formatted data card on board
+      const reader = new FileReader();
+      reader.onload = e => {
+        const content = String(e.target.result || '').slice(0, 1200);
+        const lines = content.split(/\r?\n/);
+        const cardH = Math.min(420, Math.max(140, lines.length * 19 + 64));
+        const rect = wbContainer.getBoundingClientRect();
+        const cx = (rect.width / 2 - wbPanX) / wbZoom - 170;
+        const cy = (rect.height / 2 - wbPanY) / wbZoom - cardH / 2;
+        pushWbHistory();
+        const obj = {
+          id: 'wb_card_' + Date.now(),
+          type: 'card',
+          title: file.name,
+          x: Math.max(60, cx),
+          y: Math.max(40, cy),
+          w: 340,
+          h: cardH,
+          text: content
+        };
+        state.whiteboard.objects.push(obj);
+        wbSelectedId = obj.id;
+        setWbTool('select');
+        saveState();
+        renderWhiteboard();
+        showToast(`Đã nhập dữ liệu từ "${file.name}" lên bảng nháp!`, 'success');
+      };
+      reader.readAsText(file);
+    }
+
+    // Whiteboard pointer events
+    wbCanvas.addEventListener('pointerdown', e => {
+      wbCanvas.setPointerCapture(e.pointerId);
+      const wpt = screenToWorld(e.clientX, e.clientY);
+
+      if (wbTool === 'pan' || e.button === 1) {
+        isPanning = true;
+        panStart = { x: e.clientX - wbPanX, y: e.clientY - wbPanY };
+        wbContainer.classList.add('cursor-grabbing');
+        return;
+      }
+
+      if (wbTool === 'text' || wbTool === 'sticky') {
+        pendingTextPos = wpt;
+        pendingTextMode = wbTool;
+        document.getElementById('wbTextModalTitle').textContent = wbTool === 'sticky' ? 'Tạo giấy nhớ (Sticky Note)' : 'Chèn văn bản lên bảng';
+        document.getElementById('wbStickyColorRow').classList.toggle('hidden', wbTool !== 'sticky');
+        document.getElementById('wbTextInput').value = '';
+        document.getElementById('wbTextModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('wbTextInput').focus(), 40);
+        return;
+      }
+
+      if (wbTool === 'eraser') {
+        isPointerDown = true;
+        const hit = hitTestObjects(wpt.x, wpt.y);
+        if (hit) {
+          pushWbHistory();
+          state.whiteboard.objects = state.whiteboard.objects.filter(o => o.id !== hit.id);
+          saveState();
+          renderWhiteboard();
+        }
+        return;
+      }
+
+      if (wbTool === 'select') {
+        // Check resize handle on selected object first
+        if (wbSelectedId) {
+          const sel = state.whiteboard.objects.find(o => o.id === wbSelectedId);
+          if (sel && ['image', 'sticky', 'card', 'rect', 'circle'].includes(sel.type)) {
+            const b = getObjectBounds(sel);
+            if (Math.abs(wpt.x - (b.x + b.w)) < 14 / wbZoom && Math.abs(wpt.y - (b.y + b.h)) < 14 / wbZoom) {
+              isPointerDown = true;
+              isResizing = true;
+              pushWbHistory();
+              return;
+            }
+          }
+        }
+        const hit = hitTestObjects(wpt.x, wpt.y);
+        if (hit) {
+          wbSelectedId = hit.id;
+          isPointerDown = true;
+          isResizing = false;
+          pushWbHistory();
+          dragOffset = { x: wpt.x, y: wpt.y };
+        } else {
+          wbSelectedId = null;
+        }
+        renderWhiteboard();
+        return;
+      }
+
+      // Drawing tools: pen, highlighter, rect, circle, arrow
+      isPointerDown = true;
+      pushWbHistory();
+      if (wbTool === 'pen' || wbTool === 'highlighter') {
+        currentDrawObj = {
+          id: 'wb_st_' + Date.now(),
+          type: 'stroke',
+          color: wbTool === 'highlighter' ? '#facc15' : wbColor,
+          size: wbTool === 'highlighter' ? Math.max(16, wbSize * 3) : wbSize,
+          highlighter: wbTool === 'highlighter',
+          points: [{ x: wpt.x, y: wpt.y }]
+        };
+      } else if (wbTool === 'rect' || wbTool === 'circle') {
+        currentDrawObj = {
+          id: 'wb_sh_' + Date.now(),
+          type: wbTool,
+          color: wbColor,
+          size: wbSize,
+          x: wpt.x,
+          y: wpt.y,
+          w: 1,
+          h: 1
+        };
+      } else if (wbTool === 'arrow') {
+        currentDrawObj = {
+          id: 'wb_ar_' + Date.now(),
+          type: 'arrow',
+          color: wbColor,
+          size: wbSize,
+          x1: wpt.x,
+          y1: wpt.y,
+          x2: wpt.x,
+          y2: wpt.y
+        };
+      }
+      renderWhiteboard();
+    });
+
+    wbCanvas.addEventListener('pointermove', e => {
+      if (isPanning) {
+        wbPanX = e.clientX - panStart.x;
+        wbPanY = e.clientY - panStart.y;
+        renderWhiteboard();
+        return;
+      }
+      if (!isPointerDown) return;
+      const wpt = screenToWorld(e.clientX, e.clientY);
+
+      if (wbTool === 'eraser') {
+        const hit = hitTestObjects(wpt.x, wpt.y);
+        if (hit) {
+          state.whiteboard.objects = state.whiteboard.objects.filter(o => o.id !== hit.id);
+          renderWhiteboard();
+        }
+        return;
+      }
+
+      if (wbTool === 'select' && wbSelectedId) {
+        const sel = state.whiteboard.objects.find(o => o.id === wbSelectedId);
+        if (!sel) return;
+        if (isResizing) {
+          sel.w = Math.max(50, wpt.x - sel.x);
+          sel.h = Math.max(40, wpt.y - sel.y);
+        } else {
+          const dx = wpt.x - dragOffset.x;
+          const dy = wpt.y - dragOffset.y;
+          dragOffset = { x: wpt.x, y: wpt.y };
+          if (sel.type === 'stroke') {
+            sel.points.forEach(p => { p.x += dx; p.y += dy; });
+          } else if (sel.type === 'arrow') {
+            sel.x1 += dx; sel.y1 += dy; sel.x2 += dx; sel.y2 += dy;
+          } else {
+            sel.x += dx; sel.y += dy;
+          }
+        }
+        renderWhiteboard();
+        return;
+      }
+
+      if (currentDrawObj) {
+        if (currentDrawObj.type === 'stroke') {
+          currentDrawObj.points.push({ x: wpt.x, y: wpt.y });
+        } else if (currentDrawObj.type === 'rect' || currentDrawObj.type === 'circle') {
+          currentDrawObj.w = wpt.x - currentDrawObj.x;
+          currentDrawObj.h = wpt.y - currentDrawObj.y;
+        } else if (currentDrawObj.type === 'arrow') {
+          currentDrawObj.x2 = wpt.x;
+          currentDrawObj.y2 = wpt.y;
+        }
+        renderWhiteboard();
+      }
+    });
+
+    wbCanvas.addEventListener('pointerup', () => {
+      if (isPanning) {
+        isPanning = false;
+        wbContainer.classList.remove('cursor-grabbing');
+      }
+      if (currentDrawObj) {
+        state.whiteboard.objects.push(currentDrawObj);
+        currentDrawObj = null;
+        saveState();
+      } else if (isPointerDown) {
+        saveState();
+      }
+      isPointerDown = false;
+      isResizing = false;
+      renderWhiteboard();
+    });
+
+    wbContainer.addEventListener('wheel', e => {
+      if (activeTab !== 'draft') return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      wbZoom = Math.min(3, Math.max(0.35, wbZoom * factor));
+      renderWhiteboard();
+    }, { passive: false });
+
+    // Drag & Drop files onto Whiteboard
+    wbContainer.addEventListener('dragover', e => {
+      e.preventDefault();
+      document.getElementById('wbDropOverlay').classList.remove('hidden');
+    });
+    wbContainer.addEventListener('dragleave', () => {
+      document.getElementById('wbDropOverlay').classList.add('hidden');
+    });
+    wbContainer.addEventListener('drop', e => {
+      e.preventDefault();
+      document.getElementById('wbDropOverlay').classList.add('hidden');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        handleWhiteboardFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Global Clipboard Paste (Ctrl+V) for images onto Whiteboard
+    window.addEventListener('paste', e => {
+      if (activeTab !== 'draft') return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const items = (e.clipboardData || window.clipboardData)?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = ev => addImageToWhiteboard(ev.target.result, 'ảnh từ Clipboard');
+            reader.readAsDataURL(file);
+            e.preventDefault();
+            return;
+          }
+        }
+      }
+    });
+
+    // =========================================================================
+    // 10. EVENT LISTENERS WIRING
+    // =========================================================================
+    // Tabs
+    document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Note input & samples
+    document.getElementById('noteInput').addEventListener('input', updateNlpPreview);
+    document.querySelectorAll('.sample-note-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('noteInput').value = btn.dataset.sample;
+        updateNlpPreview();
+      });
+    });
+
+    document.getElementById('addNoteBtn').addEventListener('click', () => {
+      const val = document.getElementById('noteInput').value.trim();
+      if (!val) {
+        showToast('Hãy nhập nội dung ghi chú trước.', 'warning');
+        return;
+      }
+      const parsed = parseVietnameseNote(val);
+      document.getElementById('noteInput').value = '';
+      updateNlpPreview();
+      openPriorityModalForQueue([{
+        title: parsed.title,
+        date: parsed.date,
+        time: parsed.time,
+        source: 'note',
+        rawNote: val
+      }]);
+    });
+
+    // Priority modal buttons
+    document.querySelectorAll('.pm-level-btn').forEach(btn => {
+      btn.addEventListener('click', () => commitPrioritySelection(btn.dataset.level));
+    });
+    document.getElementById('closePriorityModalBtn').addEventListener('click', () => {
+      priorityQueue = [];
+      document.getElementById('priorityModal').classList.add('hidden');
+    });
+
+    // Google Docs controls
+    document.getElementById('syncGdocBtn').addEventListener('click', handleSyncGoogleDocs);
+    document.getElementById('loadGdocSampleBtn').addEventListener('click', () => {
+      document.getElementById('gdocManualText').value =
+        '- Hoàn thành slide bảo vệ ngày mai 14h\n- Gửi báo cáo thực tập thứ tư tuần sau 9h\n- Ôn thi cuối kỳ 3 ngày nữa';
+      showToast('Đã nạp dữ liệu mẫu từ Google Docs. Nhấn "Phân tích nhiều dòng" để thử!', 'info');
+    });
+    document.getElementById('gdocFileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById('gdocManualText').value = ev.target.result;
+        showToast(`Đã đọc file "${file.name}".`, 'success');
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+    document.getElementById('parseBulkNotesBtn').addEventListener('click', () => {
+      const txt = document.getElementById('gdocManualText').value;
+      parseBulkTextToQueue(txt, 'gdocs');
+    });
+    document.getElementById('noteFilterPriority').addEventListener('change', renderNotesTab);
+
+    // Timetable navigation & Task Modal
+    document.getElementById('prevWeekBtn').addEventListener('click', () => { currentWeekOffset--; renderScheduleAndStats(); });
+    document.getElementById('currentWeekBtn').addEventListener('click', () => { currentWeekOffset = 0; renderScheduleAndStats(); });
+    document.getElementById('nextWeekBtn').addEventListener('click', () => { currentWeekOffset++; renderScheduleAndStats(); });
+
+    function openTaskModal(task = null, defaultDate = formatDateISO(getLocalToday())) {
+      document.getElementById('taskModalTitle').textContent = task ? 'Chỉnh sửa lịch công việc' : 'Tự xếp lịch mới';
+      document.getElementById('tfId').value = task ? task.id : '';
+      document.getElementById('tfTitle').value = task ? task.title : '';
+      document.getElementById('tfDate').value = task ? task.date : defaultDate;
+      document.getElementById('tfTime').value = task ? (task.time || '00:00') : '00:00';
+      document.getElementById('tfPriority').value = task ? String(task.priority) : '1';
+      document.getElementById('tfNote').value = task ? (task.note || '') : '';
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    document.getElementById('openAddTaskModalBtn').addEventListener('click', () => openTaskModal());
+    document.getElementById('closeTaskModalBtn').addEventListener('click', () => document.getElementById('taskModal').classList.add('hidden'));
+    document.getElementById('cancelTaskModalBtn').addEventListener('click', () => document.getElementById('taskModal').classList.add('hidden'));
+
+    document.getElementById('taskForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('tfId').value;
+      const title = document.getElementById('tfTitle').value.trim();
+      const date = document.getElementById('tfDate').value;
+      const time = document.getElementById('tfTime').value || '00:00';
+      const priority = Number(document.getElementById('tfPriority').value);
+      const note = document.getElementById('tfNote').value.trim();
+
+      if (id) {
+        const idx = state.tasks.findIndex(t => t.id === id);
+        if (idx !== -1) {
+          state.tasks[idx] = { ...state.tasks[idx], title, date, time, priority, note };
+          showToast('Đã cập nhật lịch công việc!', 'success');
+        }
+      } else {
+        state.tasks.unshift({
+          id: 't_' + Date.now(),
+          title, date, time, priority, note,
+          done: false,
+          source: 'schedule'
+        });
+        showToast('Đã thêm việc vào Thời khóa biểu!', 'success');
+      }
+      saveState();
+      document.getElementById('taskModal').classList.add('hidden');
+      renderAll();
+    });
+
+    // Delegated clicks for tasks (toggle, edit, delete, add on date, quick done)
+    document.addEventListener('change', e => {
+      const toggleId = e.target.dataset?.toggleTask;
+      if (toggleId) {
+        const task = state.tasks.find(t => t.id === toggleId);
+        if (task) {
+          task.done = e.target.checked;
+          saveState();
+          renderAll();
+          showToast(task.done ? `Đã hoàn thành "${task.title}"!` : `Đã bỏ đánh dấu "${task.title}".`, task.done ? 'success' : 'info');
+        }
+      }
+    });
+
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('[data-edit-task],[data-delete-task],[data-add-on-date],[data-quick-done]');
+      if (!btn) return;
+      if (btn.dataset.editTask) {
+        const t = state.tasks.find(x => x.id === btn.dataset.editTask);
+        if (t) openTaskModal(t);
+      } else if (btn.dataset.deleteTask) {
+        state.tasks = state.tasks.filter(x => x.id !== btn.dataset.deleteTask);
+        saveState();
+        renderAll();
+        showToast('Đã xóa công việc.', 'info');
+      } else if (btn.dataset.addOnDate) {
+        openTaskModal(null, btn.dataset.addOnDate);
+      } else if (btn.dataset.quickDone) {
+        const t = state.tasks.find(x => x.id === btn.dataset.quickDone);
+        if (t) {
+          t.done = true;
+          saveState();
+          renderAll();
+          showToast(`Đã tick hoàn thành "${t.title}" — dừng cảnh báo!`, 'success');
+        }
+      }
+    });
+
+    // Alerts modal & Banner
+    document.getElementById('openAlertsBtn').addEventListener('click', () => {
+      renderAlerts();
+      document.getElementById('alertsModal').classList.remove('hidden');
+    });
+    document.getElementById('viewUrgentBtn').addEventListener('click', () => {
+      renderAlerts();
+      document.getElementById('alertsModal').classList.remove('hidden');
+    });
+    document.getElementById('closeAlertsModalBtn').addEventListener('click', () => {
+      document.getElementById('alertsModal').classList.add('hidden');
+    });
+    document.getElementById('dismissBannerBtn').addEventListener('click', () => {
+      window._bannerDismissed = true;
+      document.getElementById('urgentAlertBanner').classList.add('hidden');
+    });
+    document.getElementById('testNotifyBtn').addEventListener('click', () => {
+      const pending = state.tasks.filter(t => !t.done);
+      if (!pending.length) {
+        showToast('Không có việc nào chưa hoàn thành để nhắc.', 'info');
+      } else {
+        const top = pending[0];
+        const info = computeAlertStatus(top);
+        showToast(`🔔 [${PRIORITY_META[top.priority].short}] ${top.title} — ${info.label}`, 'warning');
+      }
+    });
+
+    // Whiteboard toolbar controls
+    document.querySelectorAll('.wb-tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => setWbTool(btn.dataset.tool));
+    });
+    document.querySelectorAll('.wb-color-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        wbColor = btn.dataset.color;
+        document.querySelectorAll('.wb-color-btn').forEach(b => b.classList.remove('ring-2', 'ring-offset-1', 'ring-indigo-500'));
+        btn.classList.add('ring-2', 'ring-offset-1', 'ring-indigo-500');
+      });
+    });
+    document.getElementById('wbSizeSelect').addEventListener('change', e => { wbSize = Number(e.target.value); });
+    document.getElementById('wbBgSelect').addEventListener('change', e => {
+      state.whiteboard.bg = e.target.value;
+      wbContainer.classList.remove('wb-bg-dots', 'wb-bg-grid', 'wb-bg-blank');
+      wbContainer.classList.add('wb-bg-' + state.whiteboard.bg);
+      saveState();
+    });
+
+    document.getElementById('wbPasteBtn').addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imgType = item.types.find(t => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              const reader = new FileReader();
+              reader.onload = ev => addImageToWhiteboard(ev.target.result, 'ảnh từ Clipboard');
+              reader.readAsDataURL(blob);
+              return;
+            }
+          }
+        }
+        showToast('Hãy sao chép 1 hình ảnh rồi nhấn Ctrl+V trực tiếp trên bảng nháp!', 'info');
+      } catch (err) {
+        showToast('Hãy nhấn Ctrl+V (hoặc Cmd+V) để dán ảnh trực tiếp từ Clipboard vào bảng!', 'info');
+      }
+    });
+
+    document.getElementById('wbFileInput').addEventListener('change', e => {
+      if (e.target.files[0]) handleWhiteboardFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    document.getElementById('wbUndoBtn').addEventListener('click', () => {
+      if (!wbHistory.length) return;
+      wbRedoStack.push(JSON.stringify(state.whiteboard.objects));
+      state.whiteboard.objects = JSON.parse(wbHistory.pop());
+      wbSelectedId = null;
+      saveState();
+      renderWhiteboard();
+    });
+    document.getElementById('wbRedoBtn').addEventListener('click', () => {
+      if (!wbRedoStack.length) return;
+      wbHistory.push(JSON.stringify(state.whiteboard.objects));
+      state.whiteboard.objects = JSON.parse(wbRedoStack.pop());
+      wbSelectedId = null;
+      saveState();
+      renderWhiteboard();
+    });
+    document.getElementById('wbDeleteSelectedBtn').addEventListener('click', () => {
+      if (!wbSelectedId) return;
+      pushWbHistory();
+      state.whiteboard.objects = state.whiteboard.objects.filter(o => o.id !== wbSelectedId);
+      wbSelectedId = null;
+      saveState();
+      renderWhiteboard();
+    });
+    document.getElementById('wbClearBtn').addEventListener('click', () => {
+      if (!state.whiteboard.objects.length) return;
+      pushWbHistory();
+      state.whiteboard.objects = [];
+      wbSelectedId = null;
+      saveState();
+      renderWhiteboard();
+      showToast('Đã xóa sạch bảng nháp (có thể Hoàn tác bằng Ctrl+Z).', 'info');
+    });
+    document.getElementById('wbZoomInBtn').addEventListener('click', () => { wbZoom = Math.min(3, wbZoom + 0.15); renderWhiteboard(); });
+    document.getElementById('wbZoomOutBtn').addEventListener('click', () => { wbZoom = Math.max(0.35, wbZoom - 0.15); renderWhiteboard(); });
+    document.getElementById('wbZoomResetBtn').addEventListener('click', () => { wbZoom = 1; wbPanX = 0; wbPanY = 0; renderWhiteboard(); });
+
+    document.getElementById('wbExportPngBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = `bang-nhap-${formatDateISO(getLocalToday())}.png`;
+      link.href = wbCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Đã tải ảnh bảng nháp (.png)!', 'success');
+    });
+
+    // Whiteboard text / sticky modal
+    document.querySelectorAll('.wb-sticky-color').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedStickyBg = btn.dataset.stickyBg;
+        document.querySelectorAll('.wb-sticky-color').forEach(b => b.classList.remove('border-2', 'border-indigo-600'));
+        btn.classList.add('border-2', 'border-indigo-600');
+      });
+    });
+    document.getElementById('closeWbTextModalBtn').addEventListener('click', () => document.getElementById('wbTextModal').classList.add('hidden'));
+    document.getElementById('cancelWbTextBtn').addEventListener('click', () => document.getElementById('wbTextModal').classList.add('hidden'));
+    document.getElementById('confirmWbTextBtn').addEventListener('click', () => {
+      const txt = document.getElementById('wbTextInput').value.trim();
+      if (!txt || !pendingTextPos) {
+        document.getElementById('wbTextModal').classList.add('hidden');
+        return;
+      }
+      pushWbHistory();
+      if (pendingTextMode === 'sticky') {
+        state.whiteboard.objects.push({
+          id: 'wb_sk_' + Date.now(),
+          type: 'sticky',
+          x: pendingTextPos.x,
+          y: pendingTextPos.y,
+          w: 220,
+          h: 150,
+          bg: selectedStickyBg,
+          text: txt
+        });
+      } else {
+        state.whiteboard.objects.push({
+          id: 'wb_tx_' + Date.now(),
+          type: 'text',
+          x: pendingTextPos.x,
+          y: pendingTextPos.y,
+          color: wbColor,
+          text: txt
+        });
+      }
+      saveState();
+      document.getElementById('wbTextModal').classList.add('hidden');
+      renderWhiteboard();
+    });
+
+    // Share modal controls
+    document.getElementById('openShareBtn').addEventListener('click', () => {
+      document.getElementById('shareModal').classList.remove('hidden');
+    });
+    document.getElementById('closeShareModalBtn').addEventListener('click', () => {
+      document.getElementById('shareModal').classList.add('hidden');
+    });
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `smart-workspace-${formatDateISO(getLocalToday())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file Workspace (.json)!', 'success');
+    });
+    document.getElementById('importJsonInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || !Array.isArray(parsed.tasks)) throw new Error('Invalid');
+          state = parsed;
+          if (!state.whiteboard) state.whiteboard = { bg: 'dots', objects: [] };
+          saveState();
+          renderAll();
+          if (activeTab === 'draft') renderWhiteboard();
+          document.getElementById('shareModal').classList.add('hidden');
+          showToast('Đã nhập dữ liệu Workspace thành công!', 'success');
+        } catch (err) {
+          showToast('File JSON không hợp lệ.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('generateShareCodeBtn').addEventListener('click', () => {
+      const payload = { gdocUrl: state.gdocUrl, tasks: state.tasks };
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      document.getElementById('shareCodeOutput').value = code;
+      showToast('Đã tạo mã đồng bộ nhanh!', 'success');
+    });
+    document.getElementById('copyShareCodeBtn').addEventListener('click', () => {
+      const input = document.getElementById('shareCodeOutput');
+      if (!input.value) {
+        document.getElementById('generateShareCodeBtn').click();
+      }
+      input.select();
+      try {
+        navigator.clipboard?.writeText(input.value);
+      } catch (e) {
+        document.execCommand('copy');
+      }
+      showToast('Đã sao chép mã chia sẻ!', 'success');
+    });
+    document.getElementById('applyShareCodeBtn').addEventListener('click', () => {
+      const code = document.getElementById('shareCodeInput').value.trim();
+      if (!code) return;
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(code))));
+        if (!decoded || !Array.isArray(decoded.tasks)) throw new Error('Invalid');
+        state.tasks = decoded.tasks;
+        state.gdocUrl = decoded.gdocUrl || state.gdocUrl;
+        saveState();
+        renderAll();
+        document.getElementById('shareModal').classList.add('hidden');
+        showToast('Đã đồng bộ dữ liệu từ mã chia sẻ!', 'success');
+      } catch (err) {
+        showToast('Mã chia sẻ không hợp lệ.', 'error');
+      }
+    });
+
+    // Keyboard shortcuts for Whiteboard
+    window.addEventListener('keydown', e => {
+      if (activeTab !== 'draft') return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        document.getElementById('wbUndoBtn').click();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        document.getElementById('wbRedoBtn').click();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (wbSelectedId) {
+          e.preventDefault();
+          document.getElementById('wbDeleteSelectedBtn').click();
+        }
+      } else if (!e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const map = { v: 'select', h: 'pan', p: 'pen', m: 'highlighter', e: 'eraser', r: 'rect', o: 'circle', a: 'arrow', t: 'text', s: 'sticky' };
+        if (map[k]) setWbTool(map[k]);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (activeTab === 'draft') {
+        resizeWbCanvas();
+        renderWhiteboard();
+      }
+    });
+
+    // Periodic live alert refresh (every 60s)
+    setInterval(() => {
+      renderAlerts();
+    }, 60000);
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      wbContainer.classList.remove('wb-bg-dots', 'wb-bg-grid', 'wb-bg-blank');
+      wbContainer.classList.add('wb-bg-' + (state.whiteboard.bg || 'dots'));
+      document.getElementById('wbBgSelect').value = state.whiteboard.bg || 'dots';
+      renderAll();
+    });
+  </script>
+</body>
+</html>
