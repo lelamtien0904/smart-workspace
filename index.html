@@ -3173,6 +3173,15 @@ create table if not exists public.user_devices (
   unique (user_id, platform)
 );
 
+-- Cấp quyền truy cập schema & bảng cho người dùng đã đăng nhập (trước khi kiểm tra RLS)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table
+  public.profiles,
+  public.tasks,
+  public.whiteboards,
+  public.user_devices
+to authenticated;
+
 -- Bật Row Level Security (mỗi tài khoản chỉ thấy/sửa dữ liệu của riêng mình)
 alter table public.profiles enable row level security;
 alter table public.tasks enable row level security;
@@ -3215,6 +3224,7 @@ end $$;`;
     let cloudSyncTimer = null;
     let isPullingCloud = false;
     let lastSyncedUserId = null;
+    let lastSyncOk = true;
 
     function isAdminModeEnabled() {
       try {
@@ -3237,6 +3247,9 @@ end $$;`;
       if (low.includes('invalid login credentials')) {
         return 'Sai tên tài khoản hoặc mật khẩu.';
       }
+      if (low.includes('email signups are disabled') || low.includes('signup_disabled')) {
+        return 'Supabase Auth đang tắt quyền tạo tài khoản. Admin cần bật "Enable Email provider" và "Allow new users to sign up".';
+      }
       if (low.includes('email not confirmed')) {
         return 'Tài khoản chưa được kích hoạt. Admin cần tắt mục "Confirm email" trong Supabase → Authentication → Providers → Email.';
       }
@@ -3255,8 +3268,11 @@ end $$;`;
       if (code === '42P01' || code === 'PGRST205' || low.includes('does not exist') || low.includes('could not find the table')) {
         return 'Chưa tạo đủ 4 bảng trên Supabase. Hãy vào tab "3. Mã SQL" sao chép và Run trong Supabase SQL Editor.';
       }
+      if (low.includes('permission denied')) {
+        return `Thiếu quyền GRANT trên bảng Supabase (${msg}). Hãy chạy lại đoạn SQL có lệnh GRANT ở tab "3. Mã SQL".`;
+      }
       if (code === '42501' || low.includes('row-level security')) {
-        return 'Bị chặn bởi chính sách bảo mật RLS (hoặc trùng ID giữa 2 tài khoản). Hãy chạy lại đoạn SQL mới ở tab "3. Mã SQL".';
+        return `Bị chặn bởi RLS (${msg}). Hãy chạy lại đoạn SQL mới ở tab "3. Mã SQL".`;
       }
       if (low.includes('failed to fetch') || low.includes('network')) {
         return 'Không kết nối được tới máy chủ Supabase (kiểm tra lại mạng hoặc Project URL).';
@@ -3284,6 +3300,7 @@ end $$;`;
     }
 
     function updateSyncStatusUI(ok, detailText = '') {
+      lastSyncOk = Boolean(ok);
       const dot = document.getElementById('syncStatusDot');
       const label = document.getElementById('syncStatusLabel');
       const detail = document.getElementById('syncStatusDetail');
@@ -3359,7 +3376,7 @@ end $$;`;
 
       if (currentUser) {
         const displayUsername = currentUser.user_metadata?.username || (currentUser.email ? currentUser.email.split('@')[0] : 'Đã đồng bộ');
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        dot.className = `w-2 h-2 rounded-full ${lastSyncOk ? 'bg-emerald-500' : 'bg-rose-500'} shrink-0`;
         btnLabel.textContent = displayUsername;
         document.getElementById('loggedInUserEmail').textContent = '@' + displayUsername;
       } else if (configured) {
@@ -3470,6 +3487,7 @@ end $$;`;
     async function pushToCloud(options = {}) {
       const { showErrorToast = false } = options;
       if (!sbClient || !currentUser || isPullingCloud) return { ok: false, error: null };
+      let currentTable = 'profiles';
       try {
         const profUpsert = await sbClient.from('profiles').upsert({
           user_id: currentUser.id,
@@ -3477,6 +3495,19 @@ end $$;`;
           updated_at: new Date().toISOString()
         });
         if (profUpsert.error) throw profUpsert.error;
+
+        currentTable = 'tasks';
+        // Remap any legacy hardcoded sample IDs to avoid single-column PK collisions
+        const uidPrefix = currentUser.id.slice(0, 8);
+        let remapped = false;
+        state.tasks = state.tasks.map(t => {
+          if (/^t_sample_[1-5]$/.test(t.id)) {
+            remapped = true;
+            return { ...t, id: `${t.id}_${uidPrefix}` };
+          }
+          return t;
+        });
+        if (remapped) saveState(true);
 
         const { data: existingRows, error: fetchIdsErr } = await sbClient
           .from('tasks')
@@ -3513,6 +3544,7 @@ end $$;`;
           if (upsertTasksRes.error) throw upsertTasksRes.error;
         }
 
+        currentTable = 'whiteboards';
         const safeWbObjects = (state.whiteboard.objects || []).filter(o => o.type !== 'image' || (o.src && o.src.length < 350000));
         const wbUpsert = await sbClient.from('whiteboards').upsert({
           user_id: currentUser.id,
@@ -3525,7 +3557,7 @@ end $$;`;
         updateSyncStatusUI(true);
         return { ok: true };
       } catch (e) {
-        const readable = formatSupabaseError(e);
+        const readable = `[${currentTable}] ${formatSupabaseError(e)}`;
         updateSyncStatusUI(false, readable);
         if (showErrorToast) {
           showToast('Lỗi lưu dữ liệu lên Supabase: ' + readable, 'error');
@@ -3560,6 +3592,9 @@ end $$;`;
       const prevUserId = window.__swUserId || null;
       currentUser = user;
       window.__swUserId = user.id;
+      if (prevUserId !== user.id) {
+        lastSyncOk = true;
+      }
 
       // If switching directly between two different accounts, load target user's cached local state first
       if (prevUserId && prevUserId !== user.id) {
@@ -3584,6 +3619,7 @@ end $$;`;
       currentUser = null;
       window.__swUserId = null;
       lastSyncedUserId = null;
+      lastSyncOk = true;
       clearTimeout(cloudSyncTimer);
       if (realtimeChannel && sbClient) {
         sbClient.removeChannel(realtimeChannel);
@@ -3625,7 +3661,7 @@ end $$;`;
 
       try {
         sbClient = window.supabase.createClient(cfg.url, cfg.key);
-        const { data: authListener } = sbClient.auth.onAuthStateChange(async (event, session) => {
+        const { data: authListener } = sbClient.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT' || !session?.user) {
             if (window.__swUserId) {
               handleUserSignedOut();
@@ -3636,7 +3672,10 @@ end $$;`;
             return;
           }
           if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
-            await handleUserSessionActivated(session.user, event === 'SIGNED_IN');
+            // Defer Supabase DB queries out of onAuthStateChange callback to avoid auth lock contention
+            const user = session.user;
+            const isSignIn = event === 'SIGNED_IN';
+            setTimeout(() => { handleUserSessionActivated(user, isSignIn); }, 0);
           } else if (event === 'USER_UPDATED') {
             currentUser = session.user;
             updateAuthUI();
