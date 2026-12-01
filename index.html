@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,25 +8,52 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.52.1/dist/umd/supabase.min.js"></script>
   <style>
     :root {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
+
     body {
       background-color: #f8fafc;
       color: #0f172a;
       overflow-x: hidden;
     }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-    .tab-panel-flex { display: none; }
-    .tab-panel-flex.active { display: flex; }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .tab-panel-flex {
+      display: none;
+    }
+
+    .tab-panel-flex.active {
+      display: flex;
+    }
 
     /* Custom scrollbars */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
 
     /* Whiteboard backgrounds */
     .wb-bg-dots {
@@ -33,6 +61,7 @@
       background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
       background-size: 24px 24px;
     }
+
     .wb-bg-grid {
       background-color: #ffffff;
       background-image:
@@ -40,29 +69,63 @@
         linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
       background-size: 28px 28px;
     }
+
     .wb-bg-blank {
       background-color: #ffffff;
     }
 
     /* Whiteboard cursor states */
-    .cursor-crosshair { cursor: crosshair; }
-    .cursor-grab { cursor: grab; }
-    .cursor-grabbing { cursor: grabbing; }
-    .cursor-text { cursor: text; }
+    .cursor-crosshair {
+      cursor: crosshair;
+    }
+
+    .cursor-grab {
+      cursor: grab;
+    }
+
+    .cursor-grabbing {
+      cursor: grabbing;
+    }
+
+    .cursor-text {
+      cursor: text;
+    }
 
     /* Smooth toast animation */
     @keyframes slideInRight {
-      from { transform: translateX(100%); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
     }
-    .toast-enter { animation: slideInRight 0.25s ease-out forwards; }
+
+    .toast-enter {
+      animation: slideInRight 0.25s ease-out forwards;
+    }
 
     /* Pulse dot for urgent alerts */
     @keyframes pulseRing {
-      0% { transform: scale(0.9); opacity: 0.9; }
-      70% { transform: scale(1.6); opacity: 0; }
-      100% { transform: scale(1.6); opacity: 0; }
+      0% {
+        transform: scale(0.9);
+        opacity: 0.9;
+      }
+
+      70% {
+        transform: scale(1.6);
+        opacity: 0;
+      }
+
+      100% {
+        transform: scale(1.6);
+        opacity: 0;
+      }
     }
+
     .pulse-ring::after {
       content: '';
       position: absolute;
@@ -73,6 +136,7 @@
     }
   </style>
 </head>
+
 <body class="min-h-screen flex flex-col">
 
   <!-- TOP NAVIGATION BAR -->
@@ -91,15 +155,18 @@
 
       <!-- Main 3 Tabs -->
       <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1" aria-label="Điều hướng chính">
-        <button id="navNoteBtn" data-tab="note" class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-indigo-700 shadow-sm">
+        <button id="navNoteBtn" data-tab="note"
+          class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-indigo-700 shadow-sm">
           <i data-lucide="notebook-pen" class="w-4 h-4"></i>
           <span>Note</span>
         </button>
-        <button id="navScheduleBtn" data-tab="schedule" class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
+        <button id="navScheduleBtn" data-tab="schedule"
+          class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
           <i data-lucide="calendar-days" class="w-4 h-4"></i>
           <span>Thời khóa biểu</span>
         </button>
-        <button id="navDraftBtn" data-tab="draft" class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
+        <button id="navDraftBtn" data-tab="draft"
+          class="nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
           <i data-lucide="pen-tool" class="w-4 h-4"></i>
           <span>Nháp</span>
         </button>
@@ -107,11 +174,22 @@
 
       <!-- Right Controls: Alerts & Share -->
       <div class="flex items-center gap-2 shrink-0">
-        <button id="openAlertsBtn" class="relative p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 transition" title="Trung tâm cảnh báo & nhắc nhở">
+        <button id="openAlertsBtn"
+          class="relative p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 transition"
+          title="Trung tâm cảnh báo & nhắc nhở">
           <i data-lucide="bell" class="w-4 h-4"></i>
-          <span id="alertBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          <span id="alertBadge"
+            class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
         </button>
-        <button id="openShareBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+        <button id="openAuthBtn"
+          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition"
+          title="Tài khoản & Đồng bộ Đám mây (Laptop ↔ Điện thoại)">
+          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-300 shrink-0"></span>
+          <i data-lucide="user-circle" class="w-4 h-4 text-indigo-600"></i>
+          <span id="authBtnLabel" class="hidden sm:inline max-w-[110px] truncate">Đăng nhập</span>
+        </button>
+        <button id="openShareBtn"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
           <i data-lucide="share-2" class="w-4 h-4"></i>
           <span class="hidden md:inline">Chia sẻ</span>
         </button>
@@ -123,11 +201,14 @@
   <div id="urgentAlertBanner" class="hidden bg-rose-50 border-b border-rose-200 px-4 py-2">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-rose-900">
       <div class="flex items-center gap-2">
-        <span class="relative inline-block w-2.5 h-2.5 rounded-full bg-rose-600 text-rose-500 pulse-ring shrink-0"></span>
+        <span
+          class="relative inline-block w-2.5 h-2.5 rounded-full bg-rose-600 text-rose-500 pulse-ring shrink-0"></span>
         <span id="urgentAlertText" class="font-medium"></span>
       </div>
       <div class="flex items-center gap-2">
-        <button id="viewUrgentBtn" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">Xem nhắc nhở</button>
+        <button id="viewUrgentBtn"
+          class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">Xem
+          nhắc nhở</button>
         <button id="dismissBannerBtn" class="p-1 rounded hover:bg-rose-100 text-rose-700" aria-label="Ẩn thông báo">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
@@ -154,23 +235,29 @@
                   Ghi chú thông minh → Tự động xếp lịch
                 </h1>
                 <p class="text-xs text-slate-500 mt-0.5">
-                  Nhập tự nhiên như: <em>"Nộp báo cáo ngày mai 14h"</em>, <em>"Họp nhóm thứ tư tuần sau"</em>, hoặc <em>"Ôn thi 15/12"</em> (không nhập giờ sẽ mặc định 00:00).
+                  Nhập tự nhiên như: <em>"Nộp báo cáo ngày mai 14h"</em>, <em>"Họp nhóm thứ tư tuần sau"</em>, hoặc
+                  <em>"Ôn thi 15/12"</em> (không nhập giờ sẽ mặc định 00:00).
                 </p>
               </div>
             </div>
 
             <div class="space-y-3">
-              <textarea id="noteInput" rows="3" placeholder="Nhập việc cần làm kèm thời gian... Ví dụ: Nộp slide thuyết trình thứ tư tuần sau 9h30" class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 p-3 text-sm text-slate-800 outline-none transition resize-none"></textarea>
+              <textarea id="noteInput" rows="3"
+                placeholder="Nhập việc cần làm kèm thời gian... Ví dụ: Nộp slide thuyết trình thứ tư tuần sau 9h30"
+                class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 p-3 text-sm text-slate-800 outline-none transition resize-none"></textarea>
 
               <!-- Real-time NLP Parse Preview -->
-              <div id="nlpPreviewBox" class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div id="nlpPreviewBox"
+                class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-semibold text-slate-600 flex items-center gap-1">
                     <i data-lucide="cpu" class="w-3.5 h-3.5 text-indigo-500"></i>
                     Phân tích tự động:
                   </span>
-                  <span id="nlpDetectedDate" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium">Chưa nhập nội dung</span>
-                  <span id="nlpDetectedTime" class="px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700 font-medium hidden">00:00</span>
+                  <span id="nlpDetectedDate"
+                    class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium">Chưa nhập nội dung</span>
+                  <span id="nlpDetectedTime"
+                    class="px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700 font-medium hidden">00:00</span>
                 </div>
                 <span id="nlpDetectedTitle" class="text-slate-500 truncate max-w-[260px]"></span>
               </div>
@@ -179,11 +266,18 @@
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-[11px] text-slate-400">Thử nhanh:</span>
-                  <button type="button" data-sample="Hoàn thành bài tập lớn ngày mai 18h" class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">ngày mai 18h</button>
-                  <button type="button" data-sample="Họp đồ án thứ tư tuần sau" class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">thứ tư tuần sau</button>
-                  <button type="button" data-sample="Nộp báo cáo cuối kỳ 3 ngày nữa 9h" class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">3 ngày nữa 9h</button>
+                  <button type="button" data-sample="Hoàn thành bài tập lớn ngày mai 18h"
+                    class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">ngày
+                    mai 18h</button>
+                  <button type="button" data-sample="Họp đồ án thứ tư tuần sau"
+                    class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">thứ
+                    tư tuần sau</button>
+                  <button type="button" data-sample="Nộp báo cáo cuối kỳ 3 ngày nữa 9h"
+                    class="sample-note-btn text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition">3
+                    ngày nữa 9h</button>
                 </div>
-                <button id="addNoteBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm flex items-center gap-1.5 transition">
+                <button id="addNoteBtn"
+                  class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm flex items-center gap-1.5 transition">
                   <i data-lucide="plus-circle" class="w-4 h-4"></i>
                   Lưu & Chọn mức độ
                 </button>
@@ -200,17 +294,21 @@
                   Đồng bộ ghi chú từ Google Docs
                 </h2>
                 <p class="text-xs text-slate-500 mt-0.5">
-                  Dán link Google Docs cá nhân để ghi chú từ điện thoại/máy tính bảng, hệ thống sẽ tự đọc từng dòng, phân tích ngày giờ và hỏi mức độ ưu tiên.
+                  Dán link Google Docs cá nhân để ghi chú từ điện thoại/máy tính bảng, hệ thống sẽ tự đọc từng dòng,
+                  phân tích ngày giờ và hỏi mức độ ưu tiên.
                 </p>
               </div>
-              <a id="openGdocLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden shrink-0 text-xs font-medium text-blue-600 hover:underline flex items-center gap-1">
+              <a id="openGdocLink" href="#" target="_blank" rel="noopener noreferrer"
+                class="hidden shrink-0 text-xs font-medium text-blue-600 hover:underline flex items-center gap-1">
                 Mở file <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
               </a>
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="gdocUrlInput" type="url" placeholder="https://docs.google.com/document/d/..." class="flex-1 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 px-3 py-2 text-sm outline-none transition" />
-              <button id="syncGdocBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 transition">
+              <input id="gdocUrlInput" type="url" placeholder="https://docs.google.com/document/d/..."
+                class="flex-1 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 px-3 py-2 text-sm outline-none transition" />
+              <button id="syncGdocBtn"
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 transition">
                 <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                 Đọc & Phân tích
               </button>
@@ -221,19 +319,25 @@
             <!-- Manual Paste / Upload fallback for private Google Docs -->
             <div class="mt-4 pt-4 border-t border-slate-100">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span class="text-xs font-medium text-slate-600">Hoặc dán trực tiếp nội dung từ Google Docs (mỗi dòng 1 việc):</span>
+                <span class="text-xs font-medium text-slate-600">Hoặc dán trực tiếp nội dung từ Google Docs (mỗi dòng 1
+                  việc):</span>
                 <div class="flex items-center gap-2">
-                  <button id="loadGdocSampleBtn" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Nạp mẫu Google Docs</button>
-                  <label class="text-xs text-slate-600 hover:text-slate-900 font-medium cursor-pointer flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 transition">
+                  <button id="loadGdocSampleBtn" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Nạp
+                    mẫu Google Docs</button>
+                  <label
+                    class="text-xs text-slate-600 hover:text-slate-900 font-medium cursor-pointer flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 transition">
                     <i data-lucide="upload" class="w-3.5 h-3.5"></i>
                     Tải file .txt/.md
                     <input id="gdocFileInput" type="file" accept=".txt,.md,.csv" class="hidden" />
                   </label>
                 </div>
               </div>
-              <textarea id="gdocManualText" rows="3" placeholder="- Chuẩn bị slide thuyết trình ngày mai 10h&#10;- Gửi email giảng viên thứ tư tuần sau 15h30&#10;- Nộp đồ án cuối kỳ 12/12" class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 p-2.5 text-xs text-slate-700 outline-none transition"></textarea>
+              <textarea id="gdocManualText" rows="3"
+                placeholder="- Chuẩn bị slide thuyết trình ngày mai 10h&#10;- Gửi email giảng viên thứ tư tuần sau 15h30&#10;- Nộp đồ án cuối kỳ 12/12"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 p-2.5 text-xs text-slate-700 outline-none transition"></textarea>
               <div class="mt-2 flex justify-end">
-                <button id="parseBulkNotesBtn" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium flex items-center gap-1.5 transition">
+                <button id="parseBulkNotesBtn"
+                  class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium flex items-center gap-1.5 transition">
                   <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
                   Phân tích nhiều dòng → Thời khóa biểu
                 </button>
@@ -247,10 +351,12 @@
               <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="list-todo" class="w-5 h-5 text-indigo-600"></i>
                 Danh sách Note đã xử lý
-                <span id="notesCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0</span>
+                <span id="notesCountBadge"
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0</span>
               </h2>
               <div class="flex items-center gap-1.5">
-                <select id="noteFilterPriority" class="text-xs rounded-lg border border-slate-200 px-2.5 py-1.5 bg-white text-slate-700 outline-none">
+                <select id="noteFilterPriority"
+                  class="text-xs rounded-lg border border-slate-200 px-2.5 py-1.5 bg-white text-slate-700 outline-none">
                   <option value="all">Tất cả mức độ</option>
                   <option value="3">Mức 3 - Cực kì quan trọng</option>
                   <option value="2">Mức 2 - Việc cần thiết</option>
@@ -287,7 +393,8 @@
                   <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 text-[10px]">Ưu tiên cao</span>
                 </div>
                 <p class="text-amber-800 leading-relaxed">
-                  Cảnh báo trước <strong>1 ngày (24 tiếng)</strong>. Nếu trong <strong>12 tiếng tới hạn</strong> mà chưa tick đã làm sẽ cảnh báo định kỳ <strong>4 tiếng / lần</strong>.
+                  Cảnh báo trước <strong>1 ngày (24 tiếng)</strong>. Nếu trong <strong>12 tiếng tới hạn</strong> mà chưa
+                  tick đã làm sẽ cảnh báo định kỳ <strong>4 tiếng / lần</strong>.
                 </p>
               </div>
 
@@ -297,7 +404,8 @@
                   <span class="px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-900 text-[10px]">Khẩn cấp</span>
                 </div>
                 <p class="text-rose-800 leading-relaxed">
-                  Cảnh báo trước <strong>3 ngày (72 tiếng)</strong>. Nếu trong <strong>24 tiếng tới hạn</strong> mà chưa tick đã làm sẽ cảnh báo định kỳ <strong>3 tiếng / lần</strong>.
+                  Cảnh báo trước <strong>3 ngày (72 tiếng)</strong>. Nếu trong <strong>24 tiếng tới hạn</strong> mà chưa
+                  tick đã làm sẽ cảnh báo định kỳ <strong>3 tiếng / lần</strong>.
                 </p>
               </div>
 
@@ -315,7 +423,8 @@
                 <i data-lucide="bell-ring" class="w-5 h-5 text-rose-500"></i>
                 Nhắc nhở sắp kích hoạt
               </h2>
-              <button id="testNotifyBtn" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+              <button id="testNotifyBtn"
+                class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
                 Kiểm tra nhắc
               </button>
             </div>
@@ -329,27 +438,34 @@
     <section id="tab-schedule" class="tab-panel max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-6">
 
       <!-- Schedule Header & Controls -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      <div
+        class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
             <i data-lucide="calendar-range" class="w-5 h-5 text-indigo-600"></i>
             Thời khóa biểu tuần
-            <span id="weekRangeLabel" class="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700"></span>
+            <span id="weekRangeLabel"
+              class="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700"></span>
           </h1>
-          <p class="text-xs text-slate-500 mt-0.5">Đồng bộ tự động từ Note & cho phép tự xếp lịch trực tiếp theo 3 mức độ ưu tiên.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Đồng bộ tự động từ Note & cho phép tự xếp lịch trực tiếp theo 3 mức
+            độ ưu tiên.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <div class="flex items-center bg-slate-100 rounded-xl p-1">
-            <button id="prevWeekBtn" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition" title="Tuần trước">
+            <button id="prevWeekBtn" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition"
+              title="Tuần trước">
               <i data-lucide="chevron-left" class="w-4 h-4"></i>
             </button>
-            <button id="currentWeekBtn" class="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white rounded-lg transition">Tuần này</button>
+            <button id="currentWeekBtn"
+              class="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white rounded-lg transition">Tuần
+              này</button>
             <button id="nextWeekBtn" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition" title="Tuần sau">
               <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           </div>
-          <button id="openAddTaskModalBtn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 shadow-sm transition">
+          <button id="openAddTaskModalBtn"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 shadow-sm transition">
             <i data-lucide="calendar-plus" class="w-4 h-4"></i>
             Tự xếp lịch mới
           </button>
@@ -367,9 +483,12 @@
               <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-600"></i>
               Thống kê tiến trình & Báo cáo nỗ lực tuần
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">Đánh giá tỷ lệ hoàn thành theo thời khóa biểu và điểm nỗ lực có trọng số mức độ quan trọng.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Đánh giá tỷ lệ hoàn thành theo thời khóa biểu và điểm nỗ lực có
+              trọng số mức độ quan trọng.</p>
           </div>
-          <div id="effortRankBadge" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5"></div>
+          <div id="effortRankBadge"
+            class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5">
+          </div>
         </div>
 
         <!-- KPI Row -->
@@ -409,44 +528,56 @@
               <canvas id="weeklyBarChart"></canvas>
             </div>
           </div>
-          <div class="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200 p-4 flex flex-col justify-between">
+          <div
+            class="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200 p-4 flex flex-col justify-between">
             <div>
               <h3 class="text-xs font-bold text-slate-700 mb-3">Phân bổ theo mức độ quan trọng</h3>
               <div class="relative h-44">
                 <canvas id="priorityDoughnutChart"></canvas>
               </div>
             </div>
-            <div id="weeklyEffortSummaryText" class="mt-3 p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
+            <div id="weeklyEffortSummaryText"
+              class="mt-3 p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ==================== TAB 3: NHÁP (WHITEBOARD — WEBWHITEBOARD STYLE) ==================== -->
-    <section id="tab-draft" class="tab-panel-flex flex-col h-[calc(100vh-3.5rem)] relative bg-slate-100 overflow-hidden">
+    <section id="tab-draft"
+      class="tab-panel-flex flex-col h-[calc(100vh-3.5rem)] relative bg-slate-100 overflow-hidden">
 
       <!-- Top Floating Action Bar -->
-      <div class="z-20 px-3 py-2 bg-white/95 backdrop-blur border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div
+        class="z-20 px-3 py-2 bg-white/95 backdrop-blur border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-bold text-slate-800 mr-1 hidden sm:inline">Bảng nháp</span>
           <!-- Color Swatches -->
           <div class="flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-lg">
-            <button data-color="#0f172a" class="wb-color-btn w-5 h-5 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-indigo-500" title="Đen"></button>
-            <button data-color="#2563eb" class="wb-color-btn w-5 h-5 rounded-full bg-blue-600" title="Xanh dương"></button>
+            <button data-color="#0f172a"
+              class="wb-color-btn w-5 h-5 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-indigo-500"
+              title="Đen"></button>
+            <button data-color="#2563eb" class="wb-color-btn w-5 h-5 rounded-full bg-blue-600"
+              title="Xanh dương"></button>
             <button data-color="#dc2626" class="wb-color-btn w-5 h-5 rounded-full bg-red-600" title="Đỏ"></button>
-            <button data-color="#16a34a" class="wb-color-btn w-5 h-5 rounded-full bg-green-600" title="Xanh lá"></button>
+            <button data-color="#16a34a" class="wb-color-btn w-5 h-5 rounded-full bg-green-600"
+              title="Xanh lá"></button>
             <button data-color="#d97706" class="wb-color-btn w-5 h-5 rounded-full bg-amber-600" title="Cam"></button>
             <button data-color="#9333ea" class="wb-color-btn w-5 h-5 rounded-full bg-purple-600" title="Tím"></button>
           </div>
           <!-- Stroke Size -->
-          <select id="wbSizeSelect" class="text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white text-slate-700 outline-none" title="Độ dày nét">
+          <select id="wbSizeSelect"
+            class="text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white text-slate-700 outline-none"
+            title="Độ dày nét">
             <option value="2">Mảnh (2px)</option>
             <option value="4" selected>Vừa (4px)</option>
             <option value="8">Đậm (8px)</option>
             <option value="14">Rất đậm (14px)</option>
           </select>
           <!-- Background Pattern -->
-          <select id="wbBgSelect" class="text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white text-slate-700 outline-none" title="Nền bảng">
+          <select id="wbBgSelect"
+            class="text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white text-slate-700 outline-none"
+            title="Nền bảng">
             <option value="dots" selected>Nền chấm bi</option>
             <option value="grid">Nền ô vuông</option>
             <option value="blank">Nền trắng trơn</option>
@@ -455,30 +586,39 @@
 
         <div class="flex flex-wrap items-center gap-1.5">
           <!-- Paste Clipboard Hint / Button -->
-          <button id="wbPasteBtn" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium flex items-center gap-1 transition" title="Dán ảnh từ Clipboard (Ctrl+V)">
+          <button id="wbPasteBtn"
+            class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium flex items-center gap-1 transition"
+            title="Dán ảnh từ Clipboard (Ctrl+V)">
             <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">Dán ảnh (Ctrl+V)</span>
           </button>
           <!-- Import File (Image / Text / CSV / MD) -->
-          <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer transition" title="Nhập ảnh hoặc dữ liệu từ file (.png, .jpg, .txt, .csv, .md)">
+          <label
+            class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer transition"
+            title="Nhập ảnh hoặc dữ liệu từ file (.png, .jpg, .txt, .csv, .md)">
             <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">Nhập file</span>
             <input id="wbFileInput" type="file" accept="image/*,.txt,.md,.csv,.json" class="hidden" />
           </label>
           <!-- Undo / Redo -->
-          <button id="wbUndoBtn" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700" title="Hoàn tác (Ctrl+Z)">
+          <button id="wbUndoBtn" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700"
+            title="Hoàn tác (Ctrl+Z)">
             <i data-lucide="undo-2" class="w-4 h-4"></i>
           </button>
-          <button id="wbRedoBtn" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700" title="Làm lại (Ctrl+Y)">
+          <button id="wbRedoBtn" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700"
+            title="Làm lại (Ctrl+Y)">
             <i data-lucide="redo-2" class="w-4 h-4"></i>
           </button>
           <!-- Export PNG -->
-          <button id="wbExportPngBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1 transition" title="Tải bảng nháp thành ảnh PNG">
+          <button id="wbExportPngBtn"
+            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1 transition"
+            title="Tải bảng nháp thành ảnh PNG">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             <span class="hidden md:inline">Xuất PNG</span>
           </button>
           <!-- Clear -->
-          <button id="wbClearBtn" class="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600" title="Xóa toàn bộ bảng">
+          <button id="wbClearBtn" class="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600"
+            title="Xóa toàn bộ bảng">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
@@ -489,52 +629,66 @@
         <canvas id="wbCanvas" class="block w-full h-full touch-none"></canvas>
 
         <!-- Left Vertical Tool Rail (WebWhiteboard style) -->
-        <div class="absolute left-3 top-1/2 -translate-y-1/2 z-20 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl p-1.5 flex flex-col gap-1">
-          <button data-tool="select" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Chọn & Di chuyển (V)">
+        <div
+          class="absolute left-3 top-1/2 -translate-y-1/2 z-20 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl p-1.5 flex flex-col gap-1">
+          <button data-tool="select" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Chọn & Di chuyển (V)">
             <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
           </button>
-          <button data-tool="pan" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Kéo bảng (H hoặc giữ Space)">
+          <button data-tool="pan" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Kéo bảng (H hoặc giữ Space)">
             <i data-lucide="hand" class="w-4 h-4"></i>
           </button>
           <div class="h-px bg-slate-200 my-0.5"></div>
-          <button data-tool="pen" class="wb-tool-btn active p-2 rounded-xl bg-indigo-600 text-white shadow-sm transition" title="Bút vẽ (P)">
+          <button data-tool="pen"
+            class="wb-tool-btn active p-2 rounded-xl bg-indigo-600 text-white shadow-sm transition" title="Bút vẽ (P)">
             <i data-lucide="pencil" class="w-4 h-4"></i>
           </button>
-          <button data-tool="highlighter" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Bút dạ quang (M)">
+          <button data-tool="highlighter"
+            class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Bút dạ quang (M)">
             <i data-lucide="highlighter" class="w-4 h-4"></i>
           </button>
-          <button data-tool="eraser" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Tẩy (E)">
+          <button data-tool="eraser" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Tẩy (E)">
             <i data-lucide="eraser" class="w-4 h-4"></i>
           </button>
           <div class="h-px bg-slate-200 my-0.5"></div>
-          <button data-tool="rect" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Hình chữ nhật (R)">
+          <button data-tool="rect" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Hình chữ nhật (R)">
             <i data-lucide="square" class="w-4 h-4"></i>
           </button>
-          <button data-tool="circle" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Hình tròn / Elip (O)">
+          <button data-tool="circle" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Hình tròn / Elip (O)">
             <i data-lucide="circle" class="w-4 h-4"></i>
           </button>
-          <button data-tool="arrow" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Mũi tên (A)">
+          <button data-tool="arrow" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Mũi tên (A)">
             <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
           </button>
           <div class="h-px bg-slate-200 my-0.5"></div>
-          <button data-tool="text" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Chèn chữ (T)">
+          <button data-tool="text" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Chèn chữ (T)">
             <i data-lucide="type" class="w-4 h-4"></i>
           </button>
-          <button data-tool="sticky" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Giấy nhớ Sticky Note (S)">
+          <button data-tool="sticky" class="wb-tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            title="Giấy nhớ Sticky Note (S)">
             <i data-lucide="sticky-note" class="w-4 h-4"></i>
           </button>
         </div>
 
         <!-- Bottom-Right Zoom & Delete Selected Controls -->
         <div class="absolute right-3 bottom-3 z-20 flex items-center gap-2">
-          <button id="wbDeleteSelectedBtn" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shadow-md flex items-center gap-1 transition">
+          <button id="wbDeleteSelectedBtn"
+            class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shadow-md flex items-center gap-1 transition">
             <i data-lucide="trash" class="w-3.5 h-3.5"></i> Xóa đối tượng đang chọn
           </button>
-          <div class="bg-white/95 backdrop-blur border border-slate-200 shadow-md rounded-xl px-2 py-1 flex items-center gap-1 text-xs font-medium text-slate-700">
+          <div
+            class="bg-white/95 backdrop-blur border border-slate-200 shadow-md rounded-xl px-2 py-1 flex items-center gap-1 text-xs font-medium text-slate-700">
             <button id="wbZoomOutBtn" class="p-1 rounded hover:bg-slate-100" title="Thu nhỏ">
               <i data-lucide="minus" class="w-3.5 h-3.5"></i>
             </button>
-            <button id="wbZoomResetBtn" class="px-1.5 py-0.5 rounded hover:bg-slate-100 min-w-[46px] text-center" title="Đặt lại 100%">100%</button>
+            <button id="wbZoomResetBtn" class="px-1.5 py-0.5 rounded hover:bg-slate-100 min-w-[46px] text-center"
+              title="Đặt lại 100%">100%</button>
             <button id="wbZoomInBtn" class="p-1 rounded hover:bg-slate-100" title="Phóng to">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             </button>
@@ -542,8 +696,10 @@
         </div>
 
         <!-- Drop Zone Overlay -->
-        <div id="wbDropOverlay" class="hidden absolute inset-0 z-30 bg-indigo-600/15 border-4 border-dashed border-indigo-500 flex items-center justify-center pointer-events-none">
-          <div class="bg-white px-6 py-4 rounded-2xl shadow-xl text-indigo-700 font-bold text-sm flex items-center gap-2">
+        <div id="wbDropOverlay"
+          class="hidden absolute inset-0 z-30 bg-indigo-600/15 border-4 border-dashed border-indigo-500 flex items-center justify-center pointer-events-none">
+          <div
+            class="bg-white px-6 py-4 rounded-2xl shadow-xl text-indigo-700 font-bold text-sm flex items-center gap-2">
             <i data-lucide="upload-cloud" class="w-5 h-5"></i>
             Thả ảnh hoặc file dữ liệu (.txt, .csv, .md) vào bảng nháp
           </div>
@@ -553,12 +709,14 @@
   </main>
 
   <!-- ==================== MODAL: PRIORITY CONFIRMATION (FROM NOTE / GOOGLE DOCS) ==================== -->
-  <div id="priorityModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="priorityModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Xác nhận mức độ quan trọng</h3>
-          <p id="priorityQueueSubtitle" class="text-xs text-slate-500 mt-0.5">Chọn mức độ cảnh báo trước khi đẩy vào Thời khóa biểu</p>
+          <p id="priorityQueueSubtitle" class="text-xs text-slate-500 mt-0.5">Chọn mức độ cảnh báo trước khi đẩy vào
+            Thời khóa biểu</p>
         </div>
         <button id="closePriorityModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -568,23 +726,27 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nội dung công việc</label>
-            <input id="pmTitleInput" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-900 outline-none focus:border-indigo-500" />
+            <input id="pmTitleInput" type="text"
+              class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-900 outline-none focus:border-indigo-500" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ngày thực hiện</label>
-              <input id="pmDateInput" type="date" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500" />
+              <input id="pmDateInput" type="date"
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-500 mb-1">Giờ (mặc định 00:00)</label>
-              <input id="pmTimeInput" type="time" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500" />
+              <input id="pmTimeInput" type="time"
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500" />
             </div>
           </div>
         </div>
 
         <div class="space-y-2">
           <div class="text-xs font-bold text-slate-700">Chọn mức độ quan trọng cho việc này:</div>
-          <button data-level="1" class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-sky-200 bg-sky-50/70 hover:bg-sky-100 transition flex items-start justify-between gap-2">
+          <button data-level="1"
+            class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-sky-200 bg-sky-50/70 hover:bg-sky-100 transition flex items-start justify-between gap-2">
             <div>
               <div class="font-bold text-sky-900 text-sm">Mức 1 — Việc cần làm</div>
               <div class="text-xs text-sky-700 mt-0.5">Cảnh báo trước 12 tiếng, nhắc lại trước hạn 2 tiếng.</div>
@@ -592,18 +754,22 @@
             <span class="px-2 py-0.5 rounded-md bg-sky-600 text-white text-xs font-bold shrink-0">Chọn</span>
           </button>
 
-          <button data-level="2" class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition flex items-start justify-between gap-2">
+          <button data-level="2"
+            class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition flex items-start justify-between gap-2">
             <div>
               <div class="font-bold text-amber-900 text-sm">Mức 2 — Việc cần thiết</div>
-              <div class="text-xs text-amber-800 mt-0.5">Cảnh báo trước 1 ngày; trong 12h cuối nếu chưa tick đã làm nhắc 4 tiếng/lần.</div>
+              <div class="text-xs text-amber-800 mt-0.5">Cảnh báo trước 1 ngày; trong 12h cuối nếu chưa tick đã làm nhắc
+                4 tiếng/lần.</div>
             </div>
             <span class="px-2 py-0.5 rounded-md bg-amber-600 text-white text-xs font-bold shrink-0">Chọn</span>
           </button>
 
-          <button data-level="3" class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-rose-200 bg-rose-50/70 hover:bg-rose-100 transition flex items-start justify-between gap-2">
+          <button data-level="3"
+            class="pm-level-btn w-full text-left p-3 rounded-xl border-2 border-rose-200 bg-rose-50/70 hover:bg-rose-100 transition flex items-start justify-between gap-2">
             <div>
               <div class="font-bold text-rose-900 text-sm">Mức 3 — Cực kì quan trọng</div>
-              <div class="text-xs text-rose-800 mt-0.5">Cảnh báo trước 3 ngày; trong 24h cuối nếu chưa tick đã làm nhắc 3 tiếng/lần.</div>
+              <div class="text-xs text-rose-800 mt-0.5">Cảnh báo trước 3 ngày; trong 24h cuối nếu chưa tick đã làm nhắc
+                3 tiếng/lần.</div>
             </div>
             <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold shrink-0">Chọn</span>
           </button>
@@ -613,7 +779,8 @@
   </div>
 
   <!-- ==================== MODAL: ADD / EDIT TIMETABLE TASK ==================== -->
-  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="taskModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <h3 id="taskModalTitle" class="font-bold text-slate-900 text-base">Tự xếp lịch mới</h3>
@@ -625,21 +792,25 @@
         <input type="hidden" id="tfId" />
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Tên công việc</label>
-          <input id="tfTitle" type="text" required placeholder="Ví dụ: Học môn Cấu trúc dữ liệu" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+          <input id="tfTitle" type="text" required placeholder="Ví dụ: Học môn Cấu trúc dữ liệu"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày</label>
-            <input id="tfDate" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+            <input id="tfDate" type="date" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Giờ (mặc định 00:00)</label>
-            <input id="tfTime" type="time" value="00:00" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+            <input id="tfTime" type="time" value="00:00"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
           </div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Mức độ quan trọng & Cảnh báo</label>
-          <select id="tfPriority" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-indigo-500">
+          <select id="tfPriority"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-indigo-500">
             <option value="1">Mức 1 - Việc cần làm (Trước 12h & 2h)</option>
             <option value="2">Mức 2 - Việc cần thiết (Trước 1 ngày; 12h cuối nhắc 4h/lần)</option>
             <option value="3">Mức 3 - Cực kì quan trọng (Trước 3 ngày; 24h cuối nhắc 3h/lần)</option>
@@ -647,18 +818,23 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú thêm (tùy chọn)</label>
-          <textarea id="tfNote" rows="2" placeholder="Chi tiết hoặc tài liệu cần chuẩn bị..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 resize-none"></textarea>
+          <textarea id="tfNote" rows="2" placeholder="Chi tiết hoặc tài liệu cần chuẩn bị..."
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 resize-none"></textarea>
         </div>
         <div class="pt-2 flex items-center justify-end gap-2">
-          <button type="button" id="cancelTaskModalBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm">Lưu vào lịch</button>
+          <button type="button" id="cancelTaskModalBtn"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50">Hủy</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm">Lưu
+            vào lịch</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- ==================== MODAL: WHITEBOARD TEXT / STICKY INPUT ==================== -->
-  <div id="wbTextModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="wbTextModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <h3 id="wbTextModalTitle" class="font-bold text-slate-900 text-sm">Thêm nội dung lên bảng</h3>
@@ -667,24 +843,33 @@
         </button>
       </div>
       <div class="p-5 space-y-3">
-        <textarea id="wbTextInput" rows="4" placeholder="Nhập văn bản hoặc ghi chú..." class="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500"></textarea>
+        <textarea id="wbTextInput" rows="4" placeholder="Nhập văn bản hoặc ghi chú..."
+          class="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500"></textarea>
         <div id="wbStickyColorRow" class="hidden flex items-center gap-2">
           <span class="text-xs font-medium text-slate-600">Màu giấy nhớ:</span>
-          <button type="button" data-sticky-bg="#fef08a" class="wb-sticky-color w-6 h-6 rounded-full bg-yellow-200 border-2 border-indigo-600"></button>
-          <button type="button" data-sticky-bg="#fbcfe8" class="wb-sticky-color w-6 h-6 rounded-full bg-pink-200 border border-slate-300"></button>
-          <button type="button" data-sticky-bg="#bfdbfe" class="wb-sticky-color w-6 h-6 rounded-full bg-blue-200 border border-slate-300"></button>
-          <button type="button" data-sticky-bg="#bbf7d0" class="wb-sticky-color w-6 h-6 rounded-full bg-green-200 border border-slate-300"></button>
+          <button type="button" data-sticky-bg="#fef08a"
+            class="wb-sticky-color w-6 h-6 rounded-full bg-yellow-200 border-2 border-indigo-600"></button>
+          <button type="button" data-sticky-bg="#fbcfe8"
+            class="wb-sticky-color w-6 h-6 rounded-full bg-pink-200 border border-slate-300"></button>
+          <button type="button" data-sticky-bg="#bfdbfe"
+            class="wb-sticky-color w-6 h-6 rounded-full bg-blue-200 border border-slate-300"></button>
+          <button type="button" data-sticky-bg="#bbf7d0"
+            class="wb-sticky-color w-6 h-6 rounded-full bg-green-200 border border-slate-300"></button>
         </div>
         <div class="flex justify-end gap-2 pt-1">
-          <button type="button" id="cancelWbTextBtn" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
-          <button type="button" id="confirmWbTextBtn" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Đặt lên bảng</button>
+          <button type="button" id="cancelWbTextBtn"
+            class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button type="button" id="confirmWbTextBtn"
+            class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Đặt lên
+            bảng</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- ==================== MODAL: ALERTS & REMINDERS CENTER ==================== -->
-  <div id="alertsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-end">
+  <div id="alertsModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-end">
     <div class="bg-white w-full max-w-md h-full shadow-2xl flex flex-col">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
@@ -703,7 +888,8 @@
   </div>
 
   <!-- ==================== MODAL: SHARE & MULTI-USER SYNC ==================== -->
-  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="shareModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -718,17 +904,21 @@
         <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 space-y-1">
           <div class="font-bold text-sm">Cách chia sẻ trang web này cho người khác cùng xài:</div>
           <p class="leading-relaxed">
-            1. <strong>Gửi trực tiếp file HTML</strong> này hoặc kéo thả lên <strong>Netlify Drop / GitHub Pages</strong> để có link web công khai miễn phí.<br/>
-            2. Mỗi người dùng sẽ có bộ dữ liệu riêng lưu trên trình duyệt, hoặc dùng <strong>Mã chia sẻ / File JSON</strong> bên dưới để đồng bộ lịch & bảng nháp cho nhau.
+            1. <strong>Gửi trực tiếp file HTML</strong> này hoặc kéo thả lên <strong>Netlify Drop / GitHub
+              Pages</strong> để có link web công khai miễn phí.<br />
+            2. Mỗi người dùng sẽ có bộ dữ liệu riêng lưu trên trình duyệt, hoặc dùng <strong>Mã chia sẻ / File
+              JSON</strong> bên dưới để đồng bộ lịch & bảng nháp cho nhau.
           </p>
         </div>
 
         <!-- Export / Import JSON -->
         <div class="flex flex-wrap items-center gap-2">
-          <button id="exportJsonBtn" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium flex items-center justify-center gap-1.5 transition">
+          <button id="exportJsonBtn"
+            class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium flex items-center justify-center gap-1.5 transition">
             <i data-lucide="download" class="w-4 h-4"></i> Xuất file Workspace (.json)
           </button>
-          <label class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer transition">
+          <label
+            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer transition">
             <i data-lucide="upload" class="w-4 h-4"></i> Nhập file Workspace (.json)
             <input id="importJsonInput" type="file" accept=".json" class="hidden" />
           </label>
@@ -738,20 +928,196 @@
         <div class="space-y-2 pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between">
             <span class="font-bold text-slate-700">Mã đồng bộ nhanh (Note + Thời khóa biểu):</span>
-            <button id="generateShareCodeBtn" class="text-indigo-600 hover:text-indigo-800 font-semibold">Tạo mã mới</button>
+            <button id="generateShareCodeBtn" class="text-indigo-600 hover:text-indigo-800 font-semibold">Tạo mã
+              mới</button>
           </div>
           <div class="flex gap-2">
-            <input id="shareCodeOutput" type="text" readonly placeholder="Nhấn 'Tạo mã mới' để sao chép gửi cho bạn bè..." class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700 outline-none" />
-            <button id="copyShareCodeBtn" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium shrink-0">Sao chép</button>
+            <input id="shareCodeOutput" type="text" readonly
+              placeholder="Nhấn 'Tạo mã mới' để sao chép gửi cho bạn bè..."
+              class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700 outline-none" />
+            <button id="copyShareCodeBtn"
+              class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium shrink-0">Sao
+              chép</button>
           </div>
         </div>
 
         <div class="space-y-2 pt-2 border-t border-slate-100">
           <span class="font-bold text-slate-700">Nhập mã từ người khác:</span>
           <div class="flex gap-2">
-            <input id="shareCodeInput" type="text" placeholder="Dán mã chia sẻ vào đây..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-slate-700 outline-none focus:border-indigo-500" />
-            <button id="applyShareCodeBtn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium shrink-0">Áp dụng</button>
+            <input id="shareCodeInput" type="text" placeholder="Dán mã chia sẻ vào đây..."
+              class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-slate-700 outline-none focus:border-indigo-500" />
+            <button id="applyShareCodeBtn"
+              class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium shrink-0">Áp
+              dụng</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ACCOUNT & SUPABASE CLOUD SYNC ==================== -->
+  <div id="authModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div
+      class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+            <i data-lucide="cloud" class="w-5 h-5 text-indigo-600"></i>
+            Tài khoản & Đồng bộ Đám mây (Supabase)
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">Đồng bộ thời gian thực Note, Thời khóa biểu & Bảng nháp giữa Laptop
+            và Điện thoại</p>
+        </div>
+        <button id="closeAuthModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Modal Sub-tabs -->
+      <div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex gap-2 shrink-0 text-xs font-semibold">
+        <button id="authSubtabBtn-account" data-auth-tab="account"
+          class="auth-subtab-btn px-3 py-2 border-b-2 border-indigo-600 text-indigo-700">1. Tài khoản</button>
+        <button id="authSubtabBtn-config" data-auth-tab="config"
+          class="auth-subtab-btn px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">2. Cấu
+          hình Supabase</button>
+        <button id="authSubtabBtn-sql" data-auth-tab="sql"
+          class="auth-subtab-btn px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">3. Mã SQL
+          (4 bảng & RLS)</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
+        <!-- SUBTAB 1: ACCOUNT -->
+        <div id="authSubtab-account" class="space-y-4">
+          <div id="sbNotConfiguredAlert"
+            class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start justify-between gap-3">
+            <div>
+              <div class="font-bold text-xs">Chưa kết nối dự án Supabase</div>
+              <p class="mt-0.5 text-[11px] leading-relaxed">Hãy dán <strong>Project URL</strong> và <strong>Anon
+                  Key</strong> ở tab <em>2. Cấu hình Supabase</em> để bật đăng nhập và đồng bộ 2 thiết bị.</p>
+            </div>
+            <button id="goToConfigTabBtn"
+              class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold shrink-0">Cấu
+              hình ngay</button>
+          </div>
+
+          <!-- Logged-out View (Username + Password only, NO email/Gmail required) -->
+          <div id="authLoggedOutView" class="space-y-3">
+            <div class="space-y-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên tài khoản</label>
+                <input id="authUsernameInput" type="text" autocomplete="username"
+                  placeholder="Nhập tên tài khoản (vd: tien0904)"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mật khẩu</label>
+                <input id="authPassInput" type="password" autocomplete="current-password"
+                  placeholder="Mật khẩu (tối thiểu 6 ký tự)"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
+              </div>
+              <div id="authFeedbackBox" class="hidden p-2.5 rounded-xl border text-[11px] leading-relaxed"></div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button id="emailSignInBtn" type="button"
+                  class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition disabled:opacity-60">Đăng
+                  nhập</button>
+                <button id="emailSignUpBtn" type="button"
+                  class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition disabled:opacity-60">Tạo
+                  tài khoản mới</button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500">Chỉ dùng Tên tài khoản &amp; Mật khẩu — không thu thập Gmail/email cá
+              nhân hay yêu cầu liên kết Google.</p>
+          </div>
+
+          <!-- Logged-in View -->
+          <div id="authLoggedInView" class="hidden space-y-3.5">
+            <div
+              class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold text-emerald-700 flex items-center gap-1.5">
+                  <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                  <span id="syncStatusLabel">Đang đồng bộ thời gian thực (Realtime)</span>
+                </div>
+                <div id="loggedInUserEmail" class="text-sm font-bold text-slate-900 mt-0.5 truncate"></div>
+                <div id="syncStatusDetail" class="text-[11px] text-slate-600 mt-0.5"></div>
+              </div>
+              <button id="syncNowBtn" type="button"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition shrink-0">Đồng
+                bộ ngay</button>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <label class="block font-bold text-slate-700">Liên kết nhận thông báo điện thoại (Telegram Chat ID — tùy
+                chọn)</label>
+              <div class="flex gap-2">
+                <input id="telegramChatIdInput" type="text" placeholder="Nhập Chat ID từ Bot Telegram (nếu dùng)"
+                  class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+                <button id="saveDeviceBtn" type="button"
+                  class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shrink-0">Lưu
+                  thiết bị</button>
+              </div>
+              <p class="text-[11px] text-slate-500">Thiết bị hiện tại được lưu vào bảng <code>user_devices</code> để
+                Cron Job bắn thông báo đúng tài khoản của bạn.</p>
+            </div>
+
+            <div class="flex justify-end pt-1">
+              <button id="signOutBtn" type="button"
+                class="px-3.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold transition">Đăng
+                xuất</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 2: SUPABASE CONFIG -->
+        <div id="authSubtab-config" class="hidden space-y-3.5">
+          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-[11px] leading-relaxed">
+            1. Tạo dự án miễn phí tại <strong>supabase.com</strong> → vào <strong>Project Settings → API</strong> lấy 2
+            thông số bên dưới.<br />
+            2. Vào <strong>Authentication → Providers → Email</strong> và <strong>tắt mục Confirm email</strong> để
+            người dùng tạo tài khoản chỉ bằng Tên tài khoản &amp; Mật khẩu và dùng được ngay (không cần nhập email
+            thật).<br />
+            3. Để mọi người dùng chung link GitHub Pages tự kết nối, dán 2 khóa này vào
+            <code>DEFAULT_SUPABASE_URL</code> và <code>DEFAULT_SUPABASE_ANON_KEY</code> trong file
+            <code>index.html</code>.
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Supabase Project URL</label>
+              <input id="sbUrlInput" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Supabase Anon Public Key</label>
+              <textarea id="sbKeyInput" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500 resize-none"></textarea>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <button id="clearSbConfigBtn" type="button" class="text-rose-600 hover:underline font-medium">Xóa cấu hình
+                cục bộ</button>
+              <button id="saveSbConfigBtn" type="button"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-xs transition">Lưu
+                &amp; Kết nối</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 3: SQL SCHEMA & RLS -->
+        <div id="authSubtab-sql" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[11px] text-slate-600">Dán toàn bộ đoạn SQL này vào <strong>Supabase → SQL Editor →
+                Run</strong> (an toàn khi chạy lại nhiều lần):</p>
+            <div class="flex items-center gap-1.5">
+              <button id="copySqlBtn" type="button"
+                class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Sao
+                chép SQL</button>
+              <button id="downloadSqlBtn" type="button"
+                class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold">Tải
+                .sql</button>
+            </div>
+          </div>
+          <pre id="supabaseSqlCode"
+            class="p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] overflow-x-auto max-h-64 leading-relaxed select-all"></pre>
         </div>
       </div>
     </div>
@@ -809,12 +1175,13 @@
       const tomorrow = addDays(today, 1);
       const in2Days = addDays(today, 2);
       const nextWed = addDays(getMondayOfWeek(today), 9); // Thứ 4 tuần sau (e.g., 30/11 -> 09/12)
+      const uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
       return {
         gdocUrl: '',
         tasks: [
           {
-            id: 't_sample_1',
+            id: 't_sample_1_' + uid,
             title: 'Hoàn thiện báo cáo tiến độ tuần',
             date: formatDateISO(today),
             time: '23:00',
@@ -825,7 +1192,7 @@
             note: 'Kiểm tra lại số liệu và biểu đồ trước khi gửi'
           },
           {
-            id: 't_sample_2',
+            id: 't_sample_2_' + uid,
             title: 'Nộp bài tập phân tích hệ thống',
             date: formatDateISO(tomorrow),
             time: '09:00',
@@ -836,7 +1203,7 @@
             note: 'Đồng bộ từ Google Docs'
           },
           {
-            id: 't_sample_3',
+            id: 't_sample_3_' + uid,
             title: 'Ôn tập chương 4 & chuẩn bị câu hỏi',
             date: formatDateISO(today),
             time: '15:00',
@@ -847,7 +1214,7 @@
             note: 'Đã hoàn thành đúng tiến độ'
           },
           {
-            id: 't_sample_4',
+            id: 't_sample_4_' + uid,
             title: 'Họp nhóm đồ án môn học',
             date: formatDateISO(nextWed),
             time: '00:00',
@@ -858,7 +1225,7 @@
             note: 'Mặc định 00:00 do không nhập giờ cụ thể'
           },
           {
-            id: 't_sample_5',
+            id: 't_sample_5_' + uid,
             title: 'Lên kế hoạch sprint tuần tới',
             date: formatDateISO(in2Days),
             time: '14:00',
@@ -887,16 +1254,21 @@
       };
     }
 
-    let state = loadState();
+    function getStateStorageKey(userId = null) {
+      const uid = userId || window.__swUserId || null;
+      return uid ? `${STORAGE_KEY}_${uid}` : STORAGE_KEY;
+    }
+
+    let state = loadState(null);
     let currentWeekOffset = 0;
     let priorityQueue = [];
     let weeklyBarChartInstance = null;
     let priorityDoughnutInstance = null;
 
-    function loadState() {
+    function loadState(userId = null) {
       try {
         // Check URL hash for shared state first
-        if (window.location.hash && window.location.hash.startsWith('#share=')) {
+        if (!userId && window.location.hash && window.location.hash.startsWith('#share=')) {
           const encoded = window.location.hash.slice(7);
           const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
           if (decoded && Array.isArray(decoded.tasks)) {
@@ -906,7 +1278,7 @@
             return base;
           }
         }
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(getStateStorageKey(userId));
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.tasks)) {
@@ -920,17 +1292,21 @@
       return createDefaultState();
     }
 
-    function saveState() {
+    function saveState(skipCloud = false) {
+      const key = getStateStorageKey();
       try {
         // Avoid storing huge base64 images if quota exceeded
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(key, JSON.stringify(state));
       } catch (e) {
         try {
           const lite = { ...state, whiteboard: { bg: state.whiteboard.bg, objects: state.whiteboard.objects.filter(o => o.type !== 'image') } };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+          localStorage.setItem(key, JSON.stringify(lite));
         } catch (err) {
           // Ignore storage quota errors
         }
+      }
+      if (!skipCloud && typeof scheduleCloudSync === 'function') {
+        scheduleCloudSync();
       }
     }
 
@@ -1235,9 +1611,8 @@
       activeTab = tabName;
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         const isActive = btn.dataset.tab === tabName;
-        btn.className = `nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-          isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-        }`;
+        btn.className = `nav-tab-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          }`;
       });
       document.getElementById('tab-note').classList.toggle('active', tabName === 'note');
       document.getElementById('tab-schedule').classList.toggle('active', tabName === 'schedule');
@@ -1611,8 +1986,8 @@
             </div>
             <div class="p-2 flex-1 space-y-2 overflow-y-auto max-h-[340px]">
               ${dayTasks.length === 0 ? '<div class="text-[11px] text-slate-300 text-center py-6">Trống</div>' : dayTasks.map(t => {
-                const meta = PRIORITY_META[t.priority] || PRIORITY_META[1];
-                return `
+          const meta = PRIORITY_META[t.priority] || PRIORITY_META[1];
+          return `
                   <div class="p-2 rounded-xl border border-slate-200 ${meta.cardBorder} bg-white hover:bg-slate-50 transition ${t.done ? 'opacity-60' : ''}">
                     <div class="flex items-start gap-1.5">
                       <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 cursor-pointer shrink-0" />
@@ -1633,7 +2008,7 @@
                     </div>
                   </div>
                 `;
-              }).join('')}
+        }).join('')}
             </div>
           </div>
         `;
@@ -1987,9 +2362,8 @@
       if (tool !== 'select') wbSelectedId = null;
       document.querySelectorAll('.wb-tool-btn').forEach(btn => {
         const active = btn.dataset.tool === tool;
-        btn.className = `wb-tool-btn p-2 rounded-xl transition ${
-          active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-        }`;
+        btn.className = `wb-tool-btn p-2 rounded-xl transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+          }`;
       });
       wbContainer.classList.remove('cursor-crosshair', 'cursor-grab', 'cursor-text');
       if (tool === 'pan') wbContainer.classList.add('cursor-grab');
@@ -2731,13 +3105,791 @@
       renderAlerts();
     }, 60000);
 
+    // =========================================================================
+    // 11. SUPABASE ACCOUNT, REALTIME MULTI-DEVICE SYNC & SQL SCHEMA
+    // =========================================================================
+    // Mẹo triển khai cho nhiều người dùng trên GitHub Pages:
+    // Dán trực tiếp Project URL và Anon Public Key của bạn vào 2 dòng dưới đây
+    // rồi Commit lên GitHub — mọi người dùng sẽ tự động kết nối ngay!
+    const DEFAULT_SUPABASE_URL = 'https://kliyuovfxoehjngwklto.supabase.co/rest/v1/';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_3Oip7uvtPmxHGyVKSuxmWQ_WpG1BKH3';
+    const SB_CONFIG_KEY = 'smart_workspace_supabase_cfg';
+
+    const SUPABASE_SETUP_SQL = `-- Smart Workspace: 4 bảng + Row Level Security (RLS) + Realtime (an toàn khi chạy lại)
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  gdoc_url text default '',
+  timezone text default 'Asia/Ho_Chi_Minh',
+  updated_at timestamptz default now()
+);
+
+create table if not exists public.tasks (
+  id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  due_date text not null,
+  due_time text default '00:00',
+  priority smallint not null default 1 check (priority in (1,2,3)),
+  done boolean not null default false,
+  source text default 'note',
+  raw_note text default '',
+  note text default '',
+  updated_at timestamptz default now(),
+  primary key (user_id, id)
+);
+
+-- Nếu trước đây đã tạo bảng tasks với khóa chính 1 cột (id), nâng cấp sang (user_id, id)
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conname = 'tasks_pkey' and conrelid = 'public.tasks'::regclass
+  ) then
+    if (
+      select array_length(conkey, 1)
+      from pg_constraint
+      where conname = 'tasks_pkey' and conrelid = 'public.tasks'::regclass
+    ) = 1 then
+      alter table public.tasks drop constraint tasks_pkey;
+      alter table public.tasks add primary key (user_id, id);
+    end if;
+  end if;
+end $$;
+
+create table if not exists public.whiteboards (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  bg text default 'dots',
+  objects jsonb not null default '[]'::jsonb,
+  updated_at timestamptz default now()
+);
+
+create table if not exists public.user_devices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  platform text not null default 'web',
+  fcm_token text,
+  telegram_chat_id text,
+  updated_at timestamptz default now(),
+  unique (user_id, platform)
+);
+
+-- Bật Row Level Security (mỗi tài khoản chỉ thấy/sửa dữ liệu của riêng mình)
+alter table public.profiles enable row level security;
+alter table public.tasks enable row level security;
+alter table public.whiteboards enable row level security;
+alter table public.user_devices enable row level security;
+
+drop policy if exists "profiles_own" on public.profiles;
+create policy "profiles_own" on public.profiles
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "tasks_own" on public.tasks;
+create policy "tasks_own" on public.tasks
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "whiteboards_own" on public.whiteboards;
+create policy "whiteboards_own" on public.whiteboards
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "devices_own" on public.user_devices;
+create policy "devices_own" on public.user_devices
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Bật đồng bộ thời gian thực (Realtime) giữa Laptop & Điện thoại
+do $$
+begin
+  alter publication supabase_realtime add table public.tasks;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.whiteboards;
+exception when duplicate_object then null;
+end $$;`;
+
+    let sbClient = null;
+    let currentUser = null;
+    let authSubscription = null;
+    let realtimeChannel = null;
+    let cloudSyncTimer = null;
+    let isPullingCloud = false;
+    let lastSyncedUserId = null;
+
+    function isAdminModeEnabled() {
+      try {
+        const hasDefaults = Boolean(DEFAULT_SUPABASE_URL.trim() && DEFAULT_SUPABASE_ANON_KEY.trim());
+        const isAdminParam = new URLSearchParams(window.location.search).get('admin') === '1';
+        return !hasDefaults || isAdminParam;
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function getDevicePlatform() {
+      return /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile_web' : 'desktop_web';
+    }
+
+    function formatSupabaseError(err) {
+      const msg = String(err?.message || err?.error_description || err || 'Lỗi không xác định');
+      const code = String(err?.code || '');
+      const low = msg.toLowerCase();
+      if (low.includes('invalid login credentials')) {
+        return 'Sai tên tài khoản hoặc mật khẩu.';
+      }
+      if (low.includes('email not confirmed')) {
+        return 'Tài khoản chưa được kích hoạt. Admin cần tắt mục "Confirm email" trong Supabase → Authentication → Providers → Email.';
+      }
+      if (low.includes('rate limit')) {
+        return 'Supabase đang giới hạn lượt tạo tài khoản (rate limit). Hãy tắt "Confirm email" trong Supabase Auth hoặc đợi ít phút rồi thử lại.';
+      }
+      if (low.includes('already registered') || low.includes('already exists')) {
+        return 'Tên tài khoản này đã tồn tại. Vui lòng bấm Đăng nhập hoặc chọn tên khác.';
+      }
+      if (low.includes('unable to validate email')) {
+        return 'Tên tài khoản chứa ký tự chưa hợp lệ (chỉ dùng chữ không dấu, số, _ hoặc -; không để dấu chấm ở đầu/cuối).';
+      }
+      if (low.includes('invalid api key') || code === '401') {
+        return 'Project URL hoặc Anon Key Supabase không hợp lệ.';
+      }
+      if (code === '42P01' || code === 'PGRST205' || low.includes('does not exist') || low.includes('could not find the table')) {
+        return 'Chưa tạo đủ 4 bảng trên Supabase. Hãy vào tab "3. Mã SQL" sao chép và Run trong Supabase SQL Editor.';
+      }
+      if (code === '42501' || low.includes('row-level security')) {
+        return 'Bị chặn bởi chính sách bảo mật RLS (hoặc trùng ID giữa 2 tài khoản). Hãy chạy lại đoạn SQL mới ở tab "3. Mã SQL".';
+      }
+      if (low.includes('failed to fetch') || low.includes('network')) {
+        return 'Không kết nối được tới máy chủ Supabase (kiểm tra lại mạng hoặc Project URL).';
+      }
+      return msg;
+    }
+
+    function setAuthFeedback(message = '', type = 'error') {
+      const box = document.getElementById('authFeedbackBox');
+      if (!box) return;
+      if (!message) {
+        box.classList.add('hidden');
+        box.textContent = '';
+        return;
+      }
+      const styles = {
+        error: 'p-2.5 rounded-xl border text-[11px] leading-relaxed bg-rose-50 border-rose-200 text-rose-800',
+        warning: 'p-2.5 rounded-xl border text-[11px] leading-relaxed bg-amber-50 border-amber-200 text-amber-900',
+        info: 'p-2.5 rounded-xl border text-[11px] leading-relaxed bg-indigo-50 border-indigo-200 text-indigo-900',
+        success: 'p-2.5 rounded-xl border text-[11px] leading-relaxed bg-emerald-50 border-emerald-200 text-emerald-800'
+      };
+      box.className = styles[type] || styles.error;
+      box.textContent = message;
+      box.classList.remove('hidden');
+    }
+
+    function updateSyncStatusUI(ok, detailText = '') {
+      const dot = document.getElementById('syncStatusDot');
+      const label = document.getElementById('syncStatusLabel');
+      const detail = document.getElementById('syncStatusDetail');
+      const headerDot = document.getElementById('cloudStatusDot');
+      if (!dot || !label || !detail) return;
+
+      if (!currentUser) return;
+      if (ok) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        headerDot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        label.textContent = 'Đang đồng bộ thời gian thực (Realtime)';
+        label.className = 'text-[11px] font-bold text-emerald-700 flex items-center gap-1.5';
+        const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        detail.textContent = detailText || `Đồng bộ gần nhất lúc ${nowStr}`;
+        detail.className = 'text-[11px] text-slate-600 mt-0.5';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        headerDot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        label.textContent = 'Lỗi đồng bộ đám mây';
+        label.className = 'text-[11px] font-bold text-rose-700 flex items-center gap-1.5';
+        detail.textContent = detailText || 'Không thể lưu lên Supabase.';
+        detail.className = 'text-[11px] text-rose-600 mt-0.5';
+      }
+    }
+
+    function normalizeSupabaseUrl(raw) {
+      let u = String(raw || '').trim();
+      if (!u) return '';
+      // If user accidentally pasted Supabase Dashboard URL: https://supabase.com/dashboard/project/<ref>...
+      const dashMatch = u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+      if (dashMatch) {
+        return `https://${dashMatch[1]}.supabase.co`;
+      }
+      // Strip any accidental path like /rest/v1 or trailing slash
+      try {
+        const parsed = new URL(u.startsWith('http') ? u : 'https://' + u);
+        return parsed.origin;
+      } catch (e) {
+        return u.replace(/\/+$/, '');
+      }
+    }
+
+    function getSupabaseConfig() {
+      const defUrl = normalizeSupabaseUrl(DEFAULT_SUPABASE_URL);
+      const defKey = String(DEFAULT_SUPABASE_ANON_KEY || '').trim();
+      try {
+        const isAdminParam = new URLSearchParams(window.location.search).get('admin') === '1';
+        if (defUrl && defKey && !isAdminParam) {
+          return { url: defUrl, key: defKey };
+        }
+        const saved = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || '{}');
+        return {
+          url: normalizeSupabaseUrl(saved.url || defUrl || ''),
+          key: (saved.key || defKey || '').trim()
+        };
+      } catch (e) {
+        return { url: defUrl, key: defKey };
+      }
+    }
+
+    function updateAuthUI() {
+      const cfg = getSupabaseConfig();
+      const configured = Boolean(cfg.url && cfg.key && window.supabase);
+      const adminVisible = isAdminModeEnabled();
+      const dot = document.getElementById('cloudStatusDot');
+      const btnLabel = document.getElementById('authBtnLabel');
+
+      document.getElementById('authSubtabBtn-config').classList.toggle('hidden', !adminVisible);
+      document.getElementById('authSubtabBtn-sql').classList.toggle('hidden', !adminVisible);
+      document.getElementById('sbNotConfiguredAlert').classList.toggle('hidden', configured);
+      document.getElementById('authLoggedOutView').classList.toggle('hidden', Boolean(currentUser));
+      document.getElementById('authLoggedInView').classList.toggle('hidden', !currentUser);
+
+      if (currentUser) {
+        const displayUsername = currentUser.user_metadata?.username || (currentUser.email ? currentUser.email.split('@')[0] : 'Đã đồng bộ');
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        btnLabel.textContent = displayUsername;
+        document.getElementById('loggedInUserEmail').textContent = '@' + displayUsername;
+      } else if (configured) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        btnLabel.textContent = 'Đăng nhập';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-300 shrink-0';
+        btnLabel.textContent = 'Đăng nhập';
+      }
+    }
+
+    function switchAuthSubtab(tab) {
+      if ((tab === 'config' || tab === 'sql') && !isAdminModeEnabled()) {
+        tab = 'account';
+      }
+      document.querySelectorAll('.auth-subtab-btn').forEach(b => {
+        const active = b.dataset.authTab === tab;
+        const hiddenCls = b.classList.contains('hidden') ? 'hidden ' : '';
+        b.className = `${hiddenCls}auth-subtab-btn px-3 py-2 border-b-2 transition ${active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`;
+      });
+      ['account', 'config', 'sql'].forEach(k => {
+        document.getElementById('authSubtab-' + k).classList.toggle('hidden', k !== tab);
+      });
+    }
+
+    async function pullFromCloud(options = {}) {
+      const { showErrorToast = false } = options;
+      if (!sbClient || !currentUser) return { ok: false, error: new Error('Chưa đăng nhập') };
+      isPullingCloud = true;
+      try {
+        const [profRes, tasksRes, wbRes, devRes] = await Promise.all([
+          sbClient.from('profiles').select('*').eq('user_id', currentUser.id).maybeSingle(),
+          sbClient.from('tasks').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending: false }),
+          sbClient.from('whiteboards').select('*').eq('user_id', currentUser.id).maybeSingle(),
+          sbClient.from('user_devices').select('*').eq('user_id', currentUser.id)
+        ]);
+
+        const firstErr = profRes.error || tasksRes.error || wbRes.error || devRes.error;
+        if (firstErr) {
+          throw firstErr;
+        }
+
+        if (profRes.data && typeof profRes.data.gdoc_url === 'string') {
+          state.gdocUrl = profRes.data.gdoc_url;
+        }
+        if (tasksRes.data && tasksRes.data.length > 0) {
+          state.tasks = tasksRes.data.map(r => ({
+            id: r.id,
+            title: r.title,
+            date: r.due_date,
+            time: r.due_time || '00:00',
+            priority: Number(r.priority) || 1,
+            done: Boolean(r.done),
+            source: r.source || 'note',
+            rawNote: r.raw_note || '',
+            note: r.note || ''
+          }));
+        } else if (!profRes.data && !wbRes.data && state.tasks.length > 0) {
+          // Brand-new cloud account: remap any legacy hardcoded sample IDs to avoid collisions
+          const uidPrefix = currentUser.id.slice(0, 8);
+          state.tasks = state.tasks.map(t => (
+            /^t_sample_[1-5]$/.test(t.id) ? { ...t, id: `${t.id}_${uidPrefix}` } : t
+          ));
+          isPullingCloud = false;
+          const pushRes = await pushToCloud({ showErrorToast });
+          if (!pushRes.ok) return pushRes;
+          isPullingCloud = true;
+        } else {
+          // Cloud profile/whiteboard already exists and tasks table is empty (user cleared all tasks)
+          state.tasks = [];
+        }
+
+        if (wbRes.data) {
+          state.whiteboard = {
+            bg: wbRes.data.bg || 'dots',
+            objects: Array.isArray(wbRes.data.objects) ? wbRes.data.objects : []
+          };
+          wbContainer.classList.remove('wb-bg-dots', 'wb-bg-grid', 'wb-bg-blank');
+          wbContainer.classList.add('wb-bg-' + state.whiteboard.bg);
+          document.getElementById('wbBgSelect').value = state.whiteboard.bg;
+        }
+        if (Array.isArray(devRes.data) && devRes.data.length > 0) {
+          const curPlat = getDevicePlatform();
+          const matchedDev = devRes.data.find(d => d.platform === curPlat && d.telegram_chat_id) ||
+            devRes.data.find(d => d.telegram_chat_id);
+          if (matchedDev) {
+            document.getElementById('telegramChatIdInput').value = matchedDev.telegram_chat_id;
+          }
+        }
+        saveState(true);
+        renderAll();
+        if (activeTab === 'draft') renderWhiteboard();
+        updateSyncStatusUI(true);
+        return { ok: true };
+      } catch (e) {
+        const readable = formatSupabaseError(e);
+        updateSyncStatusUI(false, readable);
+        if (showErrorToast) {
+          showToast('Lỗi tải dữ liệu Supabase: ' + readable, 'error');
+        }
+        return { ok: false, error: e };
+      } finally {
+        isPullingCloud = false;
+      }
+    }
+
+    async function pushToCloud(options = {}) {
+      const { showErrorToast = false } = options;
+      if (!sbClient || !currentUser || isPullingCloud) return { ok: false, error: null };
+      try {
+        const profUpsert = await sbClient.from('profiles').upsert({
+          user_id: currentUser.id,
+          gdoc_url: state.gdocUrl || '',
+          updated_at: new Date().toISOString()
+        });
+        if (profUpsert.error) throw profUpsert.error;
+
+        const { data: existingRows, error: fetchIdsErr } = await sbClient
+          .from('tasks')
+          .select('id')
+          .eq('user_id', currentUser.id);
+        if (fetchIdsErr) throw fetchIdsErr;
+
+        const localIds = new Set(state.tasks.map(t => t.id));
+        const toDelete = (existingRows || []).map(r => r.id).filter(id => !localIds.has(id));
+        if (toDelete.length) {
+          const delRes = await sbClient
+            .from('tasks')
+            .delete()
+            .in('id', toDelete)
+            .eq('user_id', currentUser.id);
+          if (delRes.error) throw delRes.error;
+        }
+
+        if (state.tasks.length) {
+          const rows = state.tasks.map(t => ({
+            id: t.id,
+            user_id: currentUser.id,
+            title: t.title,
+            due_date: t.date,
+            due_time: t.time || '00:00',
+            priority: Number(t.priority) || 1,
+            done: Boolean(t.done),
+            source: t.source || 'note',
+            raw_note: t.rawNote || '',
+            note: t.note || '',
+            updated_at: new Date().toISOString()
+          }));
+          const upsertTasksRes = await sbClient.from('tasks').upsert(rows);
+          if (upsertTasksRes.error) throw upsertTasksRes.error;
+        }
+
+        const safeWbObjects = (state.whiteboard.objects || []).filter(o => o.type !== 'image' || (o.src && o.src.length < 350000));
+        const wbUpsert = await sbClient.from('whiteboards').upsert({
+          user_id: currentUser.id,
+          bg: state.whiteboard.bg || 'dots',
+          objects: safeWbObjects,
+          updated_at: new Date().toISOString()
+        });
+        if (wbUpsert.error) throw wbUpsert.error;
+
+        updateSyncStatusUI(true);
+        return { ok: true };
+      } catch (e) {
+        const readable = formatSupabaseError(e);
+        updateSyncStatusUI(false, readable);
+        if (showErrorToast) {
+          showToast('Lỗi lưu dữ liệu lên Supabase: ' + readable, 'error');
+        }
+        return { ok: false, error: e };
+      }
+    }
+
+    function scheduleCloudSync() {
+      if (!sbClient || !currentUser || isPullingCloud) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => { pushToCloud({ showErrorToast: false }); }, 700);
+    }
+
+    function subscribeRealtime() {
+      if (!sbClient || !currentUser) return;
+      if (realtimeChannel) {
+        sbClient.removeChannel(realtimeChannel);
+      }
+      realtimeChannel = sbClient
+        .channel('workspace-sync-' + currentUser.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${currentUser.id}` }, () => {
+          pullFromCloud();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'whiteboards', filter: `user_id=eq.${currentUser.id}` }, () => {
+          pullFromCloud();
+        })
+        .subscribe();
+    }
+
+    async function handleUserSessionActivated(user, isExplicitSignIn = false) {
+      const prevUserId = window.__swUserId || null;
+      currentUser = user;
+      window.__swUserId = user.id;
+
+      // If switching directly between two different accounts, load target user's cached local state first
+      if (prevUserId && prevUserId !== user.id) {
+        state = loadState(user.id);
+      } else if (!prevUserId) {
+        try {
+          if (localStorage.getItem(getStateStorageKey(user.id))) {
+            state = loadState(user.id);
+          }
+        } catch (e) { }
+      }
+
+      updateAuthUI();
+      if (lastSyncedUserId !== user.id || isExplicitSignIn) {
+        lastSyncedUserId = user.id;
+        await pullFromCloud({ showErrorToast: isExplicitSignIn });
+        subscribeRealtime();
+      }
+    }
+
+    function handleUserSignedOut() {
+      currentUser = null;
+      window.__swUserId = null;
+      lastSyncedUserId = null;
+      clearTimeout(cloudSyncTimer);
+      if (realtimeChannel && sbClient) {
+        sbClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      state = loadState(null);
+      document.getElementById('telegramChatIdInput').value = '';
+      wbContainer.classList.remove('wb-bg-dots', 'wb-bg-grid', 'wb-bg-blank');
+      wbContainer.classList.add('wb-bg-' + (state.whiteboard.bg || 'dots'));
+      document.getElementById('wbBgSelect').value = state.whiteboard.bg || 'dots';
+      updateAuthUI();
+      renderAll();
+      if (activeTab === 'draft') renderWhiteboard();
+    }
+
+    async function initSupabaseClient() {
+      const cfg = getSupabaseConfig();
+      document.getElementById('sbUrlInput').value = cfg.url;
+      document.getElementById('sbKeyInput').value = cfg.key;
+      document.getElementById('supabaseSqlCode').textContent = SUPABASE_SETUP_SQL;
+
+      if (authSubscription) {
+        try { authSubscription.unsubscribe(); } catch (e) { }
+        authSubscription = null;
+      }
+      if (realtimeChannel && sbClient) {
+        try { sbClient.removeChannel(realtimeChannel); } catch (e) { }
+        realtimeChannel = null;
+      }
+      lastSyncedUserId = null;
+
+      if (!cfg.url || !cfg.key || !window.supabase) {
+        sbClient = null;
+        currentUser = null;
+        window.__swUserId = null;
+        updateAuthUI();
+        return;
+      }
+
+      try {
+        sbClient = window.supabase.createClient(cfg.url, cfg.key);
+        const { data: authListener } = sbClient.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'SIGNED_OUT' || !session?.user) {
+            if (window.__swUserId) {
+              handleUserSignedOut();
+            } else {
+              currentUser = null;
+              updateAuthUI();
+            }
+            return;
+          }
+          if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
+            await handleUserSessionActivated(session.user, event === 'SIGNED_IN');
+          } else if (event === 'USER_UPDATED') {
+            currentUser = session.user;
+            updateAuthUI();
+          }
+        });
+        authSubscription = authListener?.subscription || null;
+      } catch (e) {
+        sbClient = null;
+        currentUser = null;
+        window.__swUserId = null;
+        updateAuthUI();
+      }
+    }
+
+    // Account Modal Events
+    document.getElementById('openAuthBtn').addEventListener('click', () => {
+      setAuthFeedback('');
+      updateAuthUI();
+      document.getElementById('authModal').classList.remove('hidden');
+    });
+    document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
+      document.getElementById('authModal').classList.add('hidden');
+    });
+    document.querySelectorAll('.auth-subtab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchAuthSubtab(btn.dataset.authTab));
+    });
+    document.getElementById('goToConfigTabBtn').addEventListener('click', () => switchAuthSubtab('config'));
+
+    document.getElementById('saveSbConfigBtn').addEventListener('click', async () => {
+      const rawUrl = document.getElementById('sbUrlInput').value.trim();
+      const url = normalizeSupabaseUrl(rawUrl);
+      const key = document.getElementById('sbKeyInput').value.trim();
+      if (!url || !key) {
+        showToast('Vui lòng nhập đủ Project URL và Anon Key.', 'warning');
+        return;
+      }
+      if (!url.includes('.supabase.co')) {
+        showToast('Project URL phải có dạng https://<ma-du-an>.supabase.co (lấy trong Project Settings → Data API).', 'warning');
+        return;
+      }
+      document.getElementById('sbUrlInput').value = url;
+      try {
+        localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
+      } catch (e) { }
+      await initSupabaseClient();
+      switchAuthSubtab('account');
+      setAuthFeedback('Đã kết nối Supabase! Bạn có thể đăng nhập hoặc tạo tài khoản ngay.', 'success');
+      showToast('Đã kết nối Supabase! Bạn có thể đăng nhập ngay.', 'success');
+    });
+
+    document.getElementById('clearSbConfigBtn').addEventListener('click', async () => {
+      try { localStorage.removeItem(SB_CONFIG_KEY); } catch (e) { }
+      await initSupabaseClient();
+      showToast('Đã xóa cấu hình Supabase cục bộ.', 'info');
+    });
+
+    function usernameToAuthEmail(rawUsername) {
+      const strippedLead = String(rawUsername || '').trim().replace(/^@+/, '');
+      if (strippedLead.includes('@')) {
+        return { errorMsg: 'Chỉ cần nhập Tên tài khoản ngắn gọn (không cần nhập Gmail hay địa chỉ email).' };
+      }
+      const clean = normalizeVN(strippedLead)
+        .replace(/[^a-z0-9._-]/g, '')
+        .replace(/\.{2,}/g, '.')
+        .replace(/^[._-]+|[._-]+$/g, '');
+      if (clean.length < 3) {
+        return { errorMsg: 'Tên tài khoản cần tối thiểu 3 ký tự chữ cái hoặc số (vd: tien0904).' };
+      }
+      return { username: clean, email: `${clean}@smartworkspace.app` };
+    }
+
+    function setAuthButtonsLoading(loading) {
+      const inBtn = document.getElementById('emailSignInBtn');
+      const upBtn = document.getElementById('emailSignUpBtn');
+      inBtn.disabled = loading;
+      upBtn.disabled = loading;
+    }
+
+    document.getElementById('authPassInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('emailSignInBtn').click();
+      }
+    });
+
+    function validateAuthInputs() {
+      if (!window.supabase) {
+        const msg = 'Không tải được thư viện kết nối Supabase (vui lòng kiểm tra kết nối mạng).';
+        setAuthFeedback(msg, 'error');
+        showToast(msg, 'error');
+        return null;
+      }
+      if (!sbClient) {
+        if (isAdminModeEnabled()) switchAuthSubtab('config');
+        setAuthFeedback('Chưa có kết nối Supabase. Vui lòng kiểm tra cấu hình.', 'warning');
+        showToast('Hãy cấu hình Supabase trước.', 'warning');
+        return null;
+      }
+      const parsed = usernameToAuthEmail(document.getElementById('authUsernameInput').value);
+      const password = document.getElementById('authPassInput').value;
+      if (parsed.errorMsg) {
+        setAuthFeedback(parsed.errorMsg, 'warning');
+        showToast(parsed.errorMsg, 'warning');
+        return null;
+      }
+      if (password.length < 6) {
+        const msg = 'Mật khẩu cần tối thiểu 6 ký tự.';
+        setAuthFeedback(msg, 'warning');
+        showToast(msg, 'warning');
+        return null;
+      }
+      return { parsed, password };
+    }
+
+    document.getElementById('emailSignInBtn').addEventListener('click', async () => {
+      setAuthFeedback('');
+      const creds = validateAuthInputs();
+      if (!creds) return;
+      const { parsed, password } = creds;
+
+      setAuthButtonsLoading(true);
+      try {
+        const { error } = await sbClient.auth.signInWithPassword({ email: parsed.email, password });
+        if (error) {
+          const readable = formatSupabaseError(error);
+          setAuthFeedback(readable, 'error');
+          showToast(readable, 'error');
+        } else {
+          setAuthFeedback('');
+          showToast(`Xin chào @${parsed.username}! Đã đăng nhập & đồng bộ dữ liệu.`, 'success');
+          document.getElementById('authModal').classList.add('hidden');
+        }
+      } catch (e) {
+        const readable = formatSupabaseError(e);
+        setAuthFeedback(readable, 'error');
+        showToast(readable, 'error');
+      } finally {
+        setAuthButtonsLoading(false);
+      }
+    });
+
+    document.getElementById('emailSignUpBtn').addEventListener('click', async () => {
+      setAuthFeedback('');
+      const creds = validateAuthInputs();
+      if (!creds) return;
+      const { parsed, password } = creds;
+
+      setAuthButtonsLoading(true);
+      try {
+        const { data, error } = await sbClient.auth.signUp({
+          email: parsed.email,
+          password,
+          options: { data: { username: parsed.username } }
+        });
+        if (error) {
+          const readable = formatSupabaseError(error);
+          setAuthFeedback('Tạo tài khoản thất bại: ' + readable, 'error');
+          showToast('Tạo tài khoản thất bại: ' + readable, 'error');
+        } else if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          const msg = 'Tên tài khoản này đã tồn tại. Hãy thử nhấn Đăng nhập hoặc đổi tên khác.';
+          setAuthFeedback(msg, 'warning');
+          showToast(msg, 'warning');
+        } else if (data?.session) {
+          setAuthFeedback('');
+          showToast(`Đã tạo tài khoản @${parsed.username} và đăng nhập thành công!`, 'success');
+          document.getElementById('authModal').classList.add('hidden');
+        } else {
+          const msg = 'Tài khoản đã được tạo nhưng Supabase đang bật "Confirm email". Hãy tắt "Confirm email" tại Authentication → Providers → Email để vào thẳng bằng Tên tài khoản & Mật khẩu.';
+          setAuthFeedback(msg, 'warning');
+          showToast('Cần tắt "Confirm email" trong Supabase Auth để dùng ngay không cần email.', 'info');
+        }
+      } catch (e) {
+        const readable = formatSupabaseError(e);
+        setAuthFeedback('Tạo tài khoản thất bại: ' + readable, 'error');
+        showToast('Tạo tài khoản thất bại: ' + readable, 'error');
+      } finally {
+        setAuthButtonsLoading(false);
+      }
+    });
+
+    document.getElementById('syncNowBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('syncNowBtn');
+      btn.disabled = true;
+      const prevText = btn.textContent;
+      btn.textContent = 'Đang đồng bộ...';
+      try {
+        const pRes = await pushToCloud({ showErrorToast: true });
+        if (!pRes.ok) return;
+        const gRes = await pullFromCloud({ showErrorToast: true });
+        if (gRes.ok) {
+          showToast('Đã đồng bộ dữ liệu đám mây thành công!', 'success');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    });
+
+    document.getElementById('saveDeviceBtn').addEventListener('click', async () => {
+      if (!sbClient || !currentUser) return;
+      const chatId = document.getElementById('telegramChatIdInput').value.trim();
+      const platform = getDevicePlatform();
+      const { error } = await sbClient.from('user_devices').upsert({
+        user_id: currentUser.id,
+        platform,
+        telegram_chat_id: chatId || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,platform' });
+      if (error) showToast('Lỗi lưu thiết bị: ' + formatSupabaseError(error), 'error');
+      else showToast('Đã lưu thông tin thiết bị nhận thông báo!', 'success');
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      if (!sbClient) return;
+      await sbClient.auth.signOut();
+      handleUserSignedOut();
+      showToast('Đã đăng xuất tài khoản.', 'info');
+    });
+
+    document.getElementById('copySqlBtn').addEventListener('click', () => {
+      try {
+        navigator.clipboard?.writeText(SUPABASE_SETUP_SQL);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = SUPABASE_SETUP_SQL;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast('Đã sao chép toàn bộ mã SQL tạo 4 bảng & RLS!', 'success');
+    });
+
+    document.getElementById('downloadSqlBtn').addEventListener('click', () => {
+      const blob = new Blob([SUPABASE_SETUP_SQL], { type: 'text/sql' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'supabase_setup.sql';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã tải file supabase_setup.sql!', 'success');
+    });
+
     // Init
     window.addEventListener('DOMContentLoaded', () => {
       wbContainer.classList.remove('wb-bg-dots', 'wb-bg-grid', 'wb-bg-blank');
       wbContainer.classList.add('wb-bg-' + (state.whiteboard.bg || 'dots'));
       document.getElementById('wbBgSelect').value = state.whiteboard.bg || 'dots';
       renderAll();
+      initSupabaseClient();
     });
   </script>
 </body>
+
 </html>
