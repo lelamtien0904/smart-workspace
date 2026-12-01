@@ -3889,10 +3889,33 @@ end $$;`;
     });
 
     document.getElementById('signOutBtn').addEventListener('click', async () => {
-      if (!sbClient) return;
-      await sbClient.auth.signOut();
-      handleUserSignedOut();
-      showToast('Đã đăng xuất tài khoản.', 'info');
+      const btn = document.getElementById('signOutBtn');
+      btn.disabled = true;
+      const prevText = btn.textContent;
+      btn.textContent = 'Đang đăng xuất...';
+      try {
+        if (sbClient) {
+          // Local scope + timeout fallback so Web Locks or network issues never freeze sign-out
+          await Promise.race([
+            sbClient.auth.signOut({ scope: 'local' }),
+            new Promise(resolve => setTimeout(resolve, 2500))
+          ]);
+        }
+      } catch (e) {
+        // Ignore SDK sign-out errors and force local cleanup below
+      } finally {
+        try {
+          Object.keys(localStorage).forEach(k => {
+            if (k.startsWith('sb-') && k.endsWith('-auth-token')) {
+              localStorage.removeItem(k);
+            }
+          });
+        } catch (e) { }
+        handleUserSignedOut();
+        btn.disabled = false;
+        btn.textContent = prevText;
+        showToast('Đã đăng xuất tài khoản.', 'info');
+      }
     });
 
     document.getElementById('copySqlBtn').addEventListener('click', () => {
