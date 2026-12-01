@@ -5,6 +5,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Smart Workspace — Note, Thời Khóa Biểu & Bảng Nháp</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Smart Workspace" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -1045,6 +1051,21 @@
               <button id="syncNowBtn" type="button"
                 class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition shrink-0">Đồng
                 bộ ngay</button>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-indigo-950">Thông báo đẩy về điện thoại (PWA Web Push)</span>
+                <span id="webPushBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Chưa bật</span>
+              </div>
+              <div id="iosInstallBanner" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                <strong>Hướng dẫn cho iPhone/iPad (iOS):</strong> Trong Safari, hãy bấm nút <strong>Chia sẻ (□↑)</strong> → chọn <strong>Thêm vào Màn hình chính</strong> → mở lại Smart Workspace từ icon ngoài màn hình chính rồi bấm nút <em>Bật thông báo</em> bên dưới.
+              </div>
+              <p id="webPushStatusText" class="text-[11px] text-slate-600 leading-relaxed">Nhận thông báo hệ thống ngay trên điện thoại theo đúng 3 mức độ ưu tiên (ngay cả khi tắt web).</p>
+              <div class="flex flex-wrap gap-2">
+                <button id="enableWebPushBtn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition disabled:opacity-60">Bật thông báo trên thiết bị này</button>
+                <button id="testWebPushBtn" type="button" class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-700 font-semibold transition disabled:opacity-60">Gửi thử thông báo</button>
+              </div>
             </div>
 
             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
@@ -3113,6 +3134,7 @@
     // rồi Commit lên GitHub — mọi người dùng sẽ tự động kết nối ngay!
     const DEFAULT_SUPABASE_URL = 'https://kliyuovfxoehjngwklto.supabase.co/rest/v1/';
     const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_3Oip7uvtPmxHGyVKSuxmWQ_WpG1BKH3';
+    const DEFAULT_VAPID_PUBLIC_KEY = 'BFKi0yOxa_K43IwU2D9teVzTZctfAsdGLqp1xSZ6Q3936Uno5cgiSTdLkEidT-BDD5S471YBTYPs-h2TzYUnN-E';
     const SB_CONFIG_KEY = 'smart_workspace_supabase_cfg';
 
     const SUPABASE_SETUP_SQL = `-- Smart Workspace: 4 bảng + Row Level Security (RLS) + Realtime (an toàn khi chạy lại)
@@ -3173,6 +3195,14 @@ create table if not exists public.user_devices (
   unique (user_id, platform)
 );
 
+create table if not exists public.notification_logs (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  task_id text not null,
+  marker text not null,
+  sent_at timestamptz default now(),
+  primary key (user_id, task_id, marker)
+);
+
 -- Cấp quyền truy cập schema & bảng cho người dùng đã đăng nhập (trước khi kiểm tra RLS)
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table
@@ -3187,6 +3217,7 @@ alter table public.profiles enable row level security;
 alter table public.tasks enable row level security;
 alter table public.whiteboards enable row level security;
 alter table public.user_devices enable row level security;
+alter table public.notification_logs enable row level security;
 
 drop policy if exists "profiles_own" on public.profiles;
 create policy "profiles_own" on public.profiles
@@ -3203,6 +3234,10 @@ create policy "whiteboards_own" on public.whiteboards
 drop policy if exists "devices_own" on public.user_devices;
 create policy "devices_own" on public.user_devices
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "notification_logs_own" on public.notification_logs;
+create policy "notification_logs_own" on public.notification_logs
+  for select using (auth.uid() = user_id);
 
 -- Bật đồng bộ thời gian thực (Realtime) giữa Laptop & Điện thoại
 do $$
@@ -3694,6 +3729,7 @@ end $$;`;
     document.getElementById('openAuthBtn').addEventListener('click', () => {
       setAuthFeedback('');
       updateAuthUI();
+      updateWebPushUI();
       document.getElementById('authModal').classList.remove('hidden');
     });
     document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
@@ -3943,6 +3979,194 @@ end $$;`;
       showToast('Đã tải file supabase_setup.sql!', 'success');
     });
 
+    // =========================================================================
+    // 12. PWA SERVICE WORKER & WEB PUSH NOTIFICATIONS (iOS & ANDROID)
+    // =========================================================================
+    let swRegistration = null;
+
+    function isIosDevice() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function isStandalonePwa() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function getWebPushPlatform() {
+      if (isIosDevice()) return 'ios_pwa';
+      if (/Android/i.test(navigator.userAgent)) return 'android_push';
+      return 'desktop_push';
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function ensureServiceWorker() {
+      if (!('serviceWorker' in navigator)) return null;
+      if (swRegistration) return swRegistration;
+      try {
+        swRegistration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+        await navigator.serviceWorker.ready;
+        return swRegistration;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function updateWebPushUI() {
+      const badge = document.getElementById('webPushBadge');
+      const statusText = document.getElementById('webPushStatusText');
+      const iosBanner = document.getElementById('iosInstallBanner');
+      const enableBtn = document.getElementById('enableWebPushBtn');
+      if (!badge || !statusText || !iosBanner || !enableBtn) return;
+
+      const iosNeedsInstall = isIosDevice() && !isStandalonePwa();
+      iosBanner.classList.toggle('hidden', !iosNeedsInstall);
+
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+        badge.textContent = iosNeedsInstall ? 'Cần thêm vào MH chính' : 'Chưa hỗ trợ';
+        statusText.textContent = iosNeedsInstall
+          ? 'Safari trên iPhone chỉ bật được Web Push sau khi bạn Thêm vào Màn hình chính.'
+          : 'Trình duyệt hiện tại chưa hỗ trợ Web Push API (hãy mở bằng Chrome/Edge hoặc PWA trên iOS 16.4+).';
+        return;
+      }
+
+      if (Notification.permission === 'denied') {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800';
+        badge.textContent = 'Đang bị chặn';
+        statusText.textContent = 'Quyền thông báo đang bị trình duyệt chặn. Hãy vào Cài đặt trang web / Cài đặt iPhone để bật lại Thông báo.';
+        return;
+      }
+
+      const reg = await ensureServiceWorker();
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub && Notification.permission === 'granted') {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+        badge.textContent = 'Đã bật';
+        statusText.textContent = 'Thiết bị này đã đăng ký nhận thông báo đẩy từ hệ thống.';
+        enableBtn.textContent = 'Cập nhật đăng ký thiết bị';
+      } else {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700';
+        badge.textContent = 'Chưa bật';
+        statusText.textContent = 'Nhận thông báo hệ thống ngay trên điện thoại theo đúng 3 mức độ ưu tiên (ngay cả khi tắt web).';
+        enableBtn.textContent = 'Bật thông báo trên thiết bị này';
+      }
+    }
+
+    async function subscribeAndSaveWebPush() {
+      if (!sbClient || !currentUser) {
+        showToast('Hãy đăng nhập tài khoản trước khi bật thông báo.', 'warning');
+        return;
+      }
+      if (isIosDevice() && !isStandalonePwa()) {
+        document.getElementById('iosInstallBanner').classList.remove('hidden');
+        showToast('Trên iPhone, hãy bấm Chia sẻ → Thêm vào Màn hình chính rồi mở lại app từ màn hình chính.', 'warning');
+        return;
+      }
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        showToast('Trình duyệt này chưa hỗ trợ Web Push.', 'error');
+        return;
+      }
+      const btn = document.getElementById('enableWebPushBtn');
+      btn.disabled = true;
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          await updateWebPushUI();
+          showToast('Bạn chưa cấp quyền hiển thị thông báo.', 'warning');
+          return;
+        }
+        const reg = await ensureServiceWorker();
+        if (!reg) {
+          showToast('Không đăng ký được Service Worker (./sw.js).', 'error');
+          return;
+        }
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(DEFAULT_VAPID_PUBLIC_KEY)
+          });
+        }
+        const { error } = await sbClient.from('user_devices').upsert({
+          user_id: currentUser.id,
+          platform: getWebPushPlatform(),
+          fcm_token: JSON.stringify(sub.toJSON()),
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id,platform' });
+
+        if (error) {
+          showToast('Lỗi lưu đăng ký thông báo: ' + formatSupabaseError(error), 'error');
+        } else {
+          await updateWebPushUI();
+          showToast('Đã bật thông báo đẩy trên thiết bị này!', 'success');
+        }
+      } catch (e) {
+        showToast('Không thể bật Web Push: ' + (e?.message || e), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function sendTestWebPush() {
+      const btn = document.getElementById('testWebPushBtn');
+      btn.disabled = true;
+      try {
+        const reg = await ensureServiceWorker();
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (!sub || Notification.permission !== 'granted') {
+          showToast('Hãy bấm "Bật thông báo trên thiết bị này" trước khi thử.', 'warning');
+          return;
+        }
+        const cfg = getSupabaseConfig();
+        const { data: sessData } = sbClient ? await sbClient.auth.getSession() : { data: null };
+        const accessToken = sessData?.session?.access_token;
+
+        if (cfg.url && cfg.key && accessToken) {
+          try {
+            const resp = await fetch(`${cfg.url}/functions/v1/send-reminders`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: cfg.key,
+                Authorization: `Bearer ${accessToken}`
+              },
+              body: JSON.stringify({ action: 'test', subscription: sub.toJSON() })
+            });
+            if (resp.ok) {
+              showToast('Đã gửi Web Push thật từ Supabase Edge Function tới thiết bị!', 'success');
+              return;
+            }
+          } catch (_netErr) {
+            // Fall back to local Service Worker notification preview
+          }
+        }
+        await reg.showNotification('Smart Workspace — Thử thông báo cục bộ', {
+          body: 'Giao diện thông báo trên thiết bị hoạt động tốt! (Hãy deploy Edge Function send-reminders để bắn tự động nền).',
+          icon: './icon-192.png',
+          badge: './icon-192.png'
+        });
+        showToast('Đã phát thông báo thử nghiệm cục bộ (chưa kết nối Edge Function nền).', 'info');
+      } catch (e) {
+        showToast('Không thể phát thông báo thử: ' + (e?.message || e), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('enableWebPushBtn').addEventListener('click', subscribeAndSaveWebPush);
+    document.getElementById('testWebPushBtn').addEventListener('click', sendTestWebPush);
+
     // Init
     window.addEventListener('DOMContentLoaded', () => {
       wbContainer.classList.remove('wb-bg-dots', 'wb-bg-grid', 'wb-bg-blank');
@@ -3950,6 +4174,7 @@ end $$;`;
       document.getElementById('wbBgSelect').value = state.whiteboard.bg || 'dots';
       renderAll();
       initSupabaseClient();
+      ensureServiceWorker().then(() => updateWebPushUI());
     });
   </script>
 </body>

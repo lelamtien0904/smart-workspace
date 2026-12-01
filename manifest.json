@@ -1,0 +1,25 @@
+{
+  "name": "Smart Workspace — Note, Thời Khóa Biểu & Bảng Nháp",
+  "short_name": "Smart Workspace",
+  "description": "Quản lý công việc thông minh, đồng bộ Laptop và Điện thoại, nhắc nhở 3 mức độ quan trọng.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
